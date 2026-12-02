@@ -47,6 +47,13 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
   return new ApiError(message, status, payload)
 }
 
+export function getApiErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message
+  }
+  return 'Unable to reach the order service. Check that the backend is running and try again.'
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   if (init?.body && !headers.has('Content-Type')) {

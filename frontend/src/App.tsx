@@ -1,4 +1,6 @@
 import { CheckCircle2, Clock, Flame, PlusSquare } from 'lucide-react'
+import { CompletedCount, CompletedLane } from './components/CompletedLane'
+import { InProgressCount, InProgressLane } from './components/InProgressLane'
 import { PendingQueueCount, PendingQueueLane } from './components/PendingQueueLane'
 import { PosOrderForm } from './components/PosOrderForm'
 
@@ -15,31 +17,34 @@ const ORDER_LANES = [
     id: 'lane-pending',
     title: 'Pending Queue',
     subtitle: 'Sorted by SJF + aging priority',
-    emptyText: 'Pending orders sorted by priority will appear here.',
     icon: Clock,
     dotColor: 'var(--status-pending-ink)',
     badgeBg: 'var(--status-pending-bg)',
     badgeInk: 'var(--status-pending-ink)',
+    Count: PendingQueueCount,
+    Content: PendingQueueLane,
   },
   {
     id: 'lane-in-progress',
     title: 'In Progress',
     subtitle: 'Active kitchen prep tickets',
-    emptyText: 'Orders currently in preparation will appear here.',
     icon: Flame,
     dotColor: 'var(--status-in-progress-ink)',
     badgeBg: 'var(--status-in-progress-bg)',
     badgeInk: 'var(--status-in-progress-ink)',
+    Count: InProgressCount,
+    Content: InProgressLane,
   },
   {
     id: 'lane-completed',
     title: 'Completed',
     subtitle: 'Finished & served orders',
-    emptyText: 'Completed orders will appear here.',
     icon: CheckCircle2,
     dotColor: 'var(--status-completed-ink)',
     badgeBg: 'var(--status-completed-bg)',
     badgeInk: 'var(--status-completed-ink)',
+    Count: CompletedCount,
+    Content: CompletedLane,
   },
 ] as const
 
@@ -108,7 +113,11 @@ export function App() {
 
           <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
             {ORDER_LANES.map((lane) => {
-              const Icon = lane.icon
+              const { Icon, Count, Content } = {
+                Icon: lane.icon,
+                Count: lane.Count,
+                Content: lane.Content,
+              }
               return (
                 <section
                   key={lane.id}
@@ -141,18 +150,12 @@ export function App() {
                         color: lane.badgeInk,
                       }}
                     >
-                      {lane.id === 'lane-pending' ? <PendingQueueCount /> : 0}
+                      <Count />
                     </span>
                   </div>
 
                   <div className="flex-1 p-4">
-                    {lane.id === 'lane-pending' ? (
-                      <PendingQueueLane />
-                    ) : (
-                      <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
-                        {lane.emptyText}
-                      </div>
-                    )}
+                    <Content />
                   </div>
                 </section>
               )

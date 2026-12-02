@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
-import { ApiError, getOrderQueue } from '../api/orders'
+import { getApiErrorMessage, getOrderQueue } from '../api/orders'
 import {
   orderKeys,
   useCancelOrder,
@@ -38,13 +38,6 @@ const PENDING_SKELETON = (
     ))}
   </div>
 )
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.message
-  }
-  return 'Unable to reach the order service. Check that the backend is running and try again.'
-}
 
 export function PendingQueueCount() {
   const { data: count = 0 } = useQuery({
@@ -101,7 +94,7 @@ export function PendingQueueLane() {
 
       mutate(orderId, {
         onError: (err) => {
-          setMutationError(getErrorMessage(err))
+          setMutationError(getApiErrorMessage(err))
         },
         onSettled: () => {
           pendingIdsRef.current.delete(orderId)
@@ -158,7 +151,7 @@ export function PendingQueueLane() {
 
       {showQueryError ? (
         <ErrorBanner
-          message={getErrorMessage(queryError)}
+          message={getApiErrorMessage(queryError)}
           onRetry={handleRetry}
           isRetrying={isFetching}
           onDismiss={orders ? handleDismissQueryError : undefined}

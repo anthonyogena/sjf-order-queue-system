@@ -1,12 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   cancelOrder,
+  completeOrder,
   createOrder,
   getOrderQueue,
+  listOrders,
   startOrder,
 } from '../api/orders'
 import type { ApiError } from '../api/orders'
 import type { CreateOrderRequest, Order, OrderStatus } from '../types/order'
+
+const STATUS_POLL_INTERVAL: Partial<Record<OrderStatus, number>> = {
+  IN_PROGRESS: 3000,
+  COMPLETED: 5000,
+}
 
 export const orderKeys = {
   all: ['orders'] as const,
@@ -23,6 +30,14 @@ export function usePendingQueue() {
     queryKey: orderKeys.queue(),
     queryFn: getOrderQueue,
     refetchInterval: 3000,
+  })
+}
+
+export function useOrdersByStatus(status: OrderStatus) {
+  return useQuery<Order[], ApiError | Error>({
+    queryKey: orderKeys.list(status),
+    queryFn: () => listOrders(status),
+    refetchInterval: STATUS_POLL_INTERVAL[status],
   })
 }
 
@@ -48,6 +63,10 @@ export function useCreateOrder() {
 
 export function useStartOrder() {
   return useOrderAction(startOrder)
+}
+
+export function useCompleteOrder() {
+  return useOrderAction(completeOrder)
 }
 
 export function useCancelOrder() {
