@@ -14,11 +14,14 @@ export function formatDuration(seconds: number): string {
   return `${minutes}m ${remainingSeconds}s`
 }
 
-export function formatPriorityScore(score: number): string {
-  if (!Number.isFinite(score)) {
-    return '0.00'
+export function formatMmSs(seconds: number): string {
+  if (!Number.isFinite(seconds)) {
+    return '00:00'
   }
-  return score.toFixed(2)
+  const totalSeconds = Math.max(0, Math.round(seconds))
+  const minutes = Math.floor(totalSeconds / 60)
+  const remainingSeconds = totalSeconds % 60
+  return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
 }
 
 export function formatTimestamp(iso: string | null | undefined): string {

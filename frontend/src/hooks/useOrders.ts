@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  cancelOrder,
   completeOrder,
   createOrder,
   getOrderQueue,
@@ -28,7 +27,6 @@ export const orderKeys = {
     status ? ([...orderKeys.lists(), status] as const) : orderKeys.lists(),
   queue: () => [...orderKeys.all, 'queue'] as const,
   metrics: () => [...orderKeys.all, 'metrics'] as const,
-  detail: (id: number) => [...orderKeys.all, 'detail', id] as const,
 }
 
 export function usePendingQueue() {
@@ -60,7 +58,9 @@ function useOrderAction(mutationFn: (id: number) => Promise<Order>) {
 
   return useMutation<Order, ApiError | Error, number>({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: orderKeys.all }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: orderKeys.all })
+    },
   })
 }
 
@@ -81,8 +81,4 @@ export function useStartOrder() {
 
 export function useCompleteOrder() {
   return useOrderAction(completeOrder)
-}
-
-export function useCancelOrder() {
-  return useOrderAction(cancelOrder)
 }

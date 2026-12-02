@@ -1,30 +1,29 @@
-export type OrderStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+export type OrderStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED'
 
 export interface Order {
   id: number
   customerName: string
-  items: string
-  estimatedPrepTimeMinutes: number
+  orderItems: string[]
+  estimatedPrepTime: number
   status: OrderStatus
-  waitSeconds: number
-  priorityScore: number
   createdAt: string
   startedAt: string | null
   completedAt: string | null
+  waitingSeconds: number
+  priorityScore: number
 }
 
 export interface CreateOrderRequest {
   customerName: string
-  items: string
-  estimatedPrepTimeMinutes: number
+  orderItems: string[]
+  estimatedPrepTime: number
 }
 
 export interface QueueMetrics {
   pendingCount: number
   inProgressCount: number
   completedCount: number
-  averageWaitTimeSeconds: number
-  averageTurnaroundTimeSeconds: number
+  averageWaitMinutes: number
 }
 
 export interface ApiErrorPayload {

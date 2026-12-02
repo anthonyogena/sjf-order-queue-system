@@ -1,31 +1,72 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f5f6f8;
-  --bg-panel: #ffffff;
-  --bg-subtle: #eef1f5;
+  /* Warm archival drafting stock & elevated spec-sheet surfaces */
+  --bg-canvas: #f2efe9;
+  --bg-panel: #fcfbf8;
+  --bg-subtle: #e7e3da;
+  --bg-well: #f6f3ec;
+  --bg-selected: #ebf2fc;
 
-  --ink-primary: #0f172a;
-  --ink-muted: #475569;
+  /* Committed anodized workshop slate-navy shell */
+  --bg-shell: #162131;
+  --bg-shell-elevated: #203047;
+  --bg-shell-hover: #293e5b;
+  --ink-on-shell: #f7f5f0;
+  --ink-shell-muted: #d3dce8;
+  --border-shell: #647fa3;
+  --focus-shell: #93c5fd;
+  --mark-workshop: #fbbf24;
 
-  --border-hairline: #dce1e8;
-  --accent-primary: #1d4ed8;
+  /* Carbon drafting ink hierarchy */
+  --ink-primary: #171614;
+  --ink-muted: #524f47;
 
-  --status-pending-ink: #92400e;
+  /* Structural & interactive boundary tokens */
+  --border-hairline: #d6d2c7;
+  --border-control: #66635b;
+  --border-control-hover: #42403a;
+  --border-error-strong: #c81e1e;
+
+  /* Signature Blueprint Cobalt primary action */
+  --accent-primary: #164b96;
+  --accent-primary-hover: #113b78;
+  --accent-copper: #b45309;
+
+  /* Queue lifecycle semantic tokens (exclusive to queue & sync states) */
+  --status-pending-ink: #854d0e;
   --status-pending-bg: #fef3c7;
-  --status-pending-border: #fcd34d;
+  --status-pending-border: #d97706;
 
-  --status-in-progress-ink: #1e40af;
-  --status-in-progress-bg: #dbeafe;
-  --status-in-progress-border: #93c5fd;
+  --status-in-progress-ink: #075985;
+  --status-in-progress-bg: #e0f2fe;
+  --status-in-progress-border: #0284c7;
 
-  --status-completed-ink: #166534;
+  --status-completed-ink: #14532d;
   --status-completed-bg: #dcfce7;
-  --status-completed-border: #86efac;
+  --status-completed-border: #16a34a;
 
   --status-cancel-ink: #991b1b;
   --status-cancel-bg: #fee2e2;
-  --status-cancel-border: #fca5a5;
+  --status-cancel-hover: #fecaca;
+  --status-cancel-border: #dc2626;
+
+  /* Material-derived equipment category tokens (distinct from queue states) */
+  --cat-doc-ink: #292724;
+  --cat-doc-bg: #ece9e1;
+  --cat-doc-border: #a8a29e;
+
+  --cat-photo-ink: #701a75;
+  --cat-photo-bg: #fae8ff;
+  --cat-photo-border: #c084fc;
+
+  --cat-3d-ink: #115e59;
+  --cat-3d-bg: #ccfbf1;
+  --cat-3d-border: #14b8a6;
+
+  --cat-cnc-ink: #9a3412;
+  --cat-cnc-bg: #ffedd5;
+  --cat-cnc-border: #ea580c;
 
   --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
@@ -37,6 +78,7 @@
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
     font-family: var(--font-sans);
+    scrollbar-color: var(--border-control) var(--bg-subtle);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -48,10 +90,25 @@
     color: var(--ink-primary);
   }
 
+  ::selection {
+    background-color: var(--bg-selected);
+    color: var(--ink-primary);
+  }
+
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: var(--accent-primary);
+  }
+
+  a {
+    text-underline-offset: 0.2em;
   }
 
   code,
@@ -67,8 +124,41 @@
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
   }
+
+  .shell-rail :focus-visible {
+    outline-color: var(--focus-shell);
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.touch-target {
+  min-height: 2.75rem;
+}
+
+@media (pointer: fine) and (min-width: 768px) {
+  .touch-target {
+    min-height: 2.25rem;
+  }
 }
