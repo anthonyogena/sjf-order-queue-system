@@ -63,6 +63,12 @@ public class OrderController {
         return ResponseEntity.ok(orderService.completeOrder(id));
     }
 
+    @PatchMapping("/{id}/cancel")
+    @Operation(summary = "Cancel a PENDING order")
+    public ResponseEntity<OrderResponse> cancelOrder(@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.cancelOrder(id));
+    }
+
     @GetMapping("/metrics")
     @Operation(summary = "Get queue counts and average wait time metrics")
     public ResponseEntity<QueueMetricsResponse> getMetrics() {

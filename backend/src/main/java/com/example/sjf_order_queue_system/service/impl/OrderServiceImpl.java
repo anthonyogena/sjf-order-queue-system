@@ -77,6 +77,9 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public OrderResponse completeOrder(Long id) {
         Order order = findOrderOrThrow(id);
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Cancelled orders cannot be completed.");
+        }
         if (order.getStatus() == OrderStatus.COMPLETED) {
             throw new IllegalStateException("Order is already completed.");
         }
@@ -86,6 +89,18 @@ public class OrderServiceImpl implements OrderService {
         }
         order.setStatus(OrderStatus.COMPLETED);
         order.setCompletedAt(now);
+        return buildOrderResponse(orderRepository.save(order), now);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse cancelOrder(Long id) {
+        Order order = findOrderOrThrow(id);
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new IllegalStateException("Only PENDING orders can be cancelled.");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        order.setStatus(OrderStatus.CANCELLED);
         return buildOrderResponse(orderRepository.save(order), now);
     }
 

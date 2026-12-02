@@ -138,4 +138,57 @@ class OrderServiceImplTest {
         assertEquals(OrderStatus.PENDING, response.status());
         assertEquals(4.0, response.priorityScore());
     }
+
+    @Test
+    void cancelOrder_SetsStatusCancelled_WhenOrderIsPending() {
+        Order pending = Order.builder()
+                .id(5L).customerName("Ana")
+                .orderItems(List.of("1x Tea"))
+                .estimatedPrepTime(2)
+                .status(OrderStatus.PENDING)
+                .createdAt(LocalDateTime.now(fixedClock))
+                .build();
+        when(orderRepository.findById(5L)).thenReturn(Optional.of(pending));
+        when(orderRepository.save(pending)).thenReturn(pending);
+
+        OrderResponse response = orderService.cancelOrder(5L);
+
+        assertEquals(OrderStatus.CANCELLED, response.status());
+        assertEquals("Ana", response.customerName());
+    }
+
+    @Test
+    void cancelOrder_ThrowsConflict_WhenOrderIsNotPending() {
+        Order inProgress = Order.builder()
+                .id(1L).customerName("Alice")
+                .orderItems(List.of("1x Club Sandwich"))
+                .estimatedPrepTime(5)
+                .status(OrderStatus.IN_PROGRESS)
+                .createdAt(LocalDateTime.now(fixedClock))
+                .build();
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(inProgress));
+
+        assertThrows(IllegalStateException.class, () -> orderService.cancelOrder(1L));
+    }
+
+    @Test
+    void cancelOrder_ThrowsNotFound_WhenIdDoesNotExist() {
+        when(orderRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> orderService.cancelOrder(99L));
+    }
+
+    @Test
+    void completeOrder_ThrowsConflict_WhenOrderIsCancelled() {
+        Order cancelled = Order.builder()
+                .id(3L).customerName("Ben")
+                .orderItems(List.of("1x Soup"))
+                .estimatedPrepTime(6)
+                .status(OrderStatus.CANCELLED)
+                .createdAt(LocalDateTime.now(fixedClock))
+                .build();
+        when(orderRepository.findById(3L)).thenReturn(Optional.of(cancelled));
+
+        assertThrows(IllegalStateException.class, () -> orderService.completeOrder(3L));
+    }
 }
