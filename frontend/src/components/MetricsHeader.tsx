@@ -36,6 +36,12 @@ const KPI_ITEMS: ReadonlyArray<{
     dotColor: 'var(--accent-primary)',
     formatValue: (m) => formatMmSs(Math.round(m.averageWaitMinutes * 60)),
   },
+  {
+    label: 'Avg Turnaround',
+    borderColor: 'var(--accent-copper)',
+    dotColor: 'var(--accent-copper)',
+    formatValue: (m) => formatMmSs(Math.round(m.averageTurnaroundMinutes * 60)),
+  },
 ]
 
 const syncedTimeFormatter = new Intl.DateTimeFormat(undefined, {
@@ -100,7 +106,7 @@ export function MetricsHeader() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 pt-2.5 md:grid-cols-4 md:pt-3">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 pt-2.5 sm:grid-cols-3 md:pt-3 lg:grid-cols-5">
           {KPI_ITEMS.map((metric) => (
             <div
               key={metric.label}

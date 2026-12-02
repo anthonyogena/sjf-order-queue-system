@@ -1,4 +1,8 @@
-export type OrderStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED'
+export type OrderStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CANCELLED'
 
 export interface Order {
   id: number
@@ -24,6 +28,7 @@ export interface QueueMetrics {
   inProgressCount: number
   completedCount: number
   averageWaitMinutes: number
+  averageTurnaroundMinutes: number
 }
 
 export interface ApiErrorPayload {

@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -42,7 +41,6 @@ class OrderServiceImplTest {
     void setUp() {
         OrderMapper orderMapper = new OrderMapper();
         orderService = new OrderServiceImpl(orderRepository, orderMapper, fixedClock);
-        ReflectionTestUtils.setField(orderService, "agingFactor", 0.5);
     }
 
     @Test
@@ -72,30 +70,61 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void getSortedQueue_AgingPreventsStarvation_LongOrderOvertakesShortOrder() {
+    void getSortedQueue_DoesNotAgeLongJobsAheadOfShorterJobs() {
         LocalDateTime now = LocalDateTime.now(fixedClock);
 
-        Order agedSteak = Order.builder()
-                .id(1L).customerName("Steak Order")
-                .orderItems(List.of("1x Steak Platter"))
-                .estimatedPrepTime(10)
-                .status(OrderStatus.PENDING).createdAt(now.minusMinutes(16)).build();
+        Order agedLongJob = Order.builder()
+                .id(1L).customerName("Aged 3D Print")
+                .orderItems(List.of("1x Large 3D Print"))
+                .estimatedPrepTime(90)
+                .status(OrderStatus.PENDING).createdAt(now.minusMinutes(180)).build();
 
-        Order freshCoffee = Order.builder()
-                .id(2L).customerName("Coffee Order")
-                .orderItems(List.of("2x Espresso"))
-                .estimatedPrepTime(3)
+        Order freshShortJob = Order.builder()
+                .id(2L).customerName("Fresh Handout")
+                .orderItems(List.of("1x Handout Print"))
+                .estimatedPrepTime(1)
                 .status(OrderStatus.PENDING).createdAt(now).build();
 
         when(orderRepository.findByStatus(OrderStatus.PENDING))
-                .thenReturn(List.of(freshCoffee, agedSteak));
+                .thenReturn(List.of(agedLongJob, freshShortJob));
 
         List<OrderResponse> queue = orderService.getSortedQueue();
 
-        assertEquals("Steak Order", queue.get(0).customerName());
-        assertEquals(2.0, queue.get(0).priorityScore());
-        assertEquals("Coffee Order", queue.get(1).customerName());
-        assertEquals(3.0, queue.get(1).priorityScore());
+        assertEquals("Fresh Handout", queue.get(0).customerName());
+        assertEquals(1.0, queue.get(0).priorityScore());
+        assertEquals("Aged 3D Print", queue.get(1).customerName());
+        assertEquals(90.0, queue.get(1).priorityScore());
+    }
+
+    @Test
+    void getSortedQueue_BreaksEqualBurstTiesByArrivalThenId() {
+        LocalDateTime now = LocalDateTime.now(fixedClock);
+
+        Order laterSameTime = Order.builder()
+                .id(3L).customerName("Third")
+                .orderItems(List.of("1x Print"))
+                .estimatedPrepTime(5)
+                .status(OrderStatus.PENDING).createdAt(now).build();
+
+        Order earliest = Order.builder()
+                .id(1L).customerName("First")
+                .orderItems(List.of("1x Print"))
+                .estimatedPrepTime(5)
+                .status(OrderStatus.PENDING).createdAt(now.minusMinutes(2)).build();
+
+        Order sameTimeLowerId = Order.builder()
+                .id(2L).customerName("Second")
+                .orderItems(List.of("1x Print"))
+                .estimatedPrepTime(5)
+                .status(OrderStatus.PENDING).createdAt(now).build();
+
+        when(orderRepository.findByStatus(OrderStatus.PENDING))
+                .thenReturn(List.of(laterSameTime, earliest, sameTimeLowerId));
+
+        List<OrderResponse> queue = orderService.getSortedQueue();
+
+        assertEquals(List.of("First", "Second", "Third"),
+                queue.stream().map(OrderResponse::customerName).toList());
     }
 
     @Test

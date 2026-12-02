@@ -27,7 +27,7 @@ import java.util.List;
 @RequestMapping("/api/orders")
 @CrossOrigin(origins = "*")
 @RequiredArgsConstructor
-@Tag(name = "Order Queue", description = "SJF with Aging F&B Order Queue Management")
+@Tag(name = "Order Queue", description = "Pure non-preemptive SJF Campus Print, 3D Printing & CNC Lab Queue")
 public class OrderController {
 
     private final OrderService orderService;
@@ -39,7 +39,7 @@ public class OrderController {
     }
 
     @GetMapping("/queue")
-    @Operation(summary = "Get active PENDING queue sorted by dynamic SJF + Aging priority score")
+    @Operation(summary = "Get active PENDING queue sorted by pure non-preemptive SJF (shortest burst first, FIFO tie-break)")
     public ResponseEntity<List<OrderResponse>> getSortedQueue() {
         return ResponseEntity.ok(orderService.getSortedQueue());
     }

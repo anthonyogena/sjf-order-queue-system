@@ -12,7 +12,7 @@
     <artifactId>sjf-order-queue-system</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>SJF Order Queue System</name>
-    <description>SJF Order Queue System with Aging</description>
+    <description>Pure non-preemptive SJF Campus Print, 3D Printing &amp; CNC Lab Queue System</description>
 
     <properties>
         <java.version>21</java.version>

@@ -10,7 +10,6 @@ import com.example.sjf_order_queue_system.repository.OrderRepository;
 import com.example.sjf_order_queue_system.service.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,12 +23,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
+    private static final Comparator<OrderResponse> PURE_SJF_ORDER =
+            Comparator.comparing(OrderResponse::estimatedPrepTime)
+                    .thenComparing(OrderResponse::createdAt)
+                    .thenComparing(OrderResponse::id);
+
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
     private final Clock clock;
-
-    @Value("${app.scheduling.aging-factor:0.5}")
-    private double agingFactor;
 
     @Override
     @Transactional
@@ -46,8 +47,7 @@ public class OrderServiceImpl implements OrderService {
         LocalDateTime now = LocalDateTime.now(clock);
         return orderRepository.findByStatus(OrderStatus.PENDING).stream()
                 .map(order -> buildOrderResponse(order, now))
-                .sorted(Comparator.comparingDouble(OrderResponse::priorityScore)
-                        .thenComparing(OrderResponse::createdAt))
+                .sorted(PURE_SJF_ORDER)
                 .toList();
     }
 
@@ -144,8 +144,8 @@ public class OrderServiceImpl implements OrderService {
     private OrderResponse buildOrderResponse(Order order, LocalDateTime now) {
         LocalDateTime endPoint = (order.getStartedAt() != null) ? order.getStartedAt() : now;
         long waitingSeconds = Math.max(0, ChronoUnit.SECONDS.between(order.getCreatedAt(), endPoint));
-        double waitingMinutes = waitingSeconds / 60.0;
-        double priorityScore = order.getEstimatedPrepTime() - (waitingMinutes * agingFactor);
-        return orderMapper.mapToOrderResponse(order, waitingSeconds, priorityScore);
+        // Pure non-preemptive SJF: priority never drifts with time. Keep the legacy
+        // DTO field populated with the upfront burst time for client compatibility.
+        return orderMapper.mapToOrderResponse(order, waitingSeconds, order.getEstimatedPrepTime());
     }
 }
