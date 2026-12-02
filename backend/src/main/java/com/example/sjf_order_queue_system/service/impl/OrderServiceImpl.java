@@ -117,12 +117,23 @@ public class OrderServiceImpl implements OrderService {
                 .average()
                 .orElse(0.0);
 
+        double avgTurnaroundMinutes = completedOrders.stream()
+                .filter(o -> o.getCompletedAt() != null)
+                .mapToDouble(o -> ChronoUnit.SECONDS.between(o.getCreatedAt(), o.getCompletedAt()) / 60.0)
+                .average()
+                .orElse(0.0);
+
         return new QueueMetricsResponse(
                 pending,
                 inProgress,
                 completedOrders.size(),
-                Math.round(avgWaitMinutes * 100.0) / 100.0
+                roundTwoDecimals(avgWaitMinutes),
+                roundTwoDecimals(avgTurnaroundMinutes)
         );
+    }
+
+    private static double roundTwoDecimals(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 
     private Order findOrderOrThrow(Long id) {

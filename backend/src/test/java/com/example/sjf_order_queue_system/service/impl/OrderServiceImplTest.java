@@ -2,6 +2,7 @@ package com.example.sjf_order_queue_system.service.impl;
 
 import com.example.sjf_order_queue_system.dto.OrderRequest;
 import com.example.sjf_order_queue_system.dto.OrderResponse;
+import com.example.sjf_order_queue_system.dto.QueueMetricsResponse;
 import com.example.sjf_order_queue_system.entity.Order;
 import com.example.sjf_order_queue_system.entity.enums.OrderStatus;
 import com.example.sjf_order_queue_system.mapper.OrderMapper;
@@ -190,5 +191,50 @@ class OrderServiceImplTest {
         when(orderRepository.findById(3L)).thenReturn(Optional.of(cancelled));
 
         assertThrows(IllegalStateException.class, () -> orderService.completeOrder(3L));
+    }
+
+    @Test
+    void getMetrics_ComputesAverageWaitAndTurnaroundMinutes() {
+        LocalDateTime base = LocalDateTime.now(fixedClock);
+        Order first = Order.builder()
+                .id(1L).customerName("A").orderItems(List.of("1x A"))
+                .estimatedPrepTime(2).status(OrderStatus.COMPLETED)
+                .createdAt(base.minusMinutes(10))
+                .startedAt(base.minusMinutes(8))
+                .completedAt(base)
+                .build();
+        Order second = Order.builder()
+                .id(2L).customerName("B").orderItems(List.of("1x B"))
+                .estimatedPrepTime(3).status(OrderStatus.COMPLETED)
+                .createdAt(base.minusMinutes(16))
+                .startedAt(base.minusMinutes(12))
+                .completedAt(base)
+                .build();
+        when(orderRepository.countByStatus(OrderStatus.PENDING)).thenReturn(4L);
+        when(orderRepository.countByStatus(OrderStatus.IN_PROGRESS)).thenReturn(2L);
+        when(orderRepository.findByStatus(OrderStatus.COMPLETED)).thenReturn(List.of(first, second));
+
+        QueueMetricsResponse metrics = orderService.getMetrics();
+
+        assertEquals(4L, metrics.pendingCount());
+        assertEquals(2L, metrics.inProgressCount());
+        assertEquals(2L, metrics.completedCount());
+        assertEquals(3.0, metrics.averageWaitMinutes(), 0.001);
+        assertEquals(13.0, metrics.averageTurnaroundMinutes(), 0.001);
+    }
+
+    @Test
+    void getMetrics_IgnoresCompletedOrdersWithoutCompletedAt() {
+        LocalDateTime base = LocalDateTime.now(fixedClock);
+        Order missing = Order.builder()
+                .id(3L).customerName("C").orderItems(List.of("1x C"))
+                .estimatedPrepTime(2).status(OrderStatus.COMPLETED)
+                .createdAt(base.minusMinutes(5))
+                .build();
+        when(orderRepository.findByStatus(OrderStatus.COMPLETED)).thenReturn(List.of(missing));
+
+        QueueMetricsResponse metrics = orderService.getMetrics();
+
+        assertEquals(0.0, metrics.averageTurnaroundMinutes(), 0.001);
     }
 }
