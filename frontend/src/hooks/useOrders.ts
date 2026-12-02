@@ -4,11 +4,17 @@ import {
   completeOrder,
   createOrder,
   getOrderQueue,
+  getQueueMetrics,
   listOrders,
   startOrder,
 } from '../api/orders'
 import type { ApiError } from '../api/orders'
-import type { CreateOrderRequest, Order, OrderStatus } from '../types/order'
+import type {
+  CreateOrderRequest,
+  Order,
+  OrderStatus,
+  QueueMetrics,
+} from '../types/order'
 
 const STATUS_POLL_INTERVAL: Partial<Record<OrderStatus, number>> = {
   IN_PROGRESS: 3000,
@@ -38,6 +44,14 @@ export function useOrdersByStatus(status: OrderStatus) {
     queryKey: orderKeys.list(status),
     queryFn: () => listOrders(status),
     refetchInterval: STATUS_POLL_INTERVAL[status],
+  })
+}
+
+export function useQueueMetrics() {
+  return useQuery<QueueMetrics, ApiError | Error>({
+    queryKey: orderKeys.metrics(),
+    queryFn: getQueueMetrics,
+    refetchInterval: 3000,
   })
 }
 

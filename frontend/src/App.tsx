@@ -1,16 +1,9 @@
 import { CheckCircle2, Clock, Flame, PlusSquare } from 'lucide-react'
 import { CompletedCount, CompletedLane } from './components/CompletedLane'
 import { InProgressCount, InProgressLane } from './components/InProgressLane'
+import { MetricsHeader } from './components/MetricsHeader'
 import { PendingQueueCount, PendingQueueLane } from './components/PendingQueueLane'
 import { PosOrderForm } from './components/PosOrderForm'
-
-const METRIC_SLOTS = [
-  { label: 'Pending', value: '—' },
-  { label: 'In Progress', value: '—' },
-  { label: 'Completed', value: '—' },
-  { label: 'Avg Wait', value: '0m 0s' },
-  { label: 'Avg Turnaround', value: '0m 0s' },
-] as const
 
 const ORDER_LANES = [
   {
@@ -51,39 +44,7 @@ const ORDER_LANES = [
 export function App() {
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
-      <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-panel)]">
-        <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-[var(--border-hairline)]">
-            <div className="flex items-center gap-3">
-              <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
-                SJF Kitchen Queue
-              </h1>
-              <span className="inline-flex items-center rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--ink-muted)]">
-                0.5 pts/min aging
-              </span>
-            </div>
-            <p className="text-xs text-[var(--ink-muted)]">
-              Shortest Job First Dispatch
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-3 lg:grid-cols-5">
-            {METRIC_SLOTS.map((metric) => (
-              <div
-                key={metric.label}
-                className="flex flex-col gap-1 border-l-2 border-[var(--border-hairline)] pl-3"
-              >
-                <span className="text-xs font-medium text-[var(--ink-muted)]">
-                  {metric.label}
-                </span>
-                <span className="font-mono text-lg font-semibold tabular-nums text-[var(--ink-primary)]">
-                  {metric.value}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </header>
+      <MetricsHeader />
 
       <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
