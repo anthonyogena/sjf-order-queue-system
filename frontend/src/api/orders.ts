@@ -47,11 +47,31 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
   return new ApiError(message, status, payload)
 }
 
+function cleanValidationMessage(raw: string): string {
+  const parts = raw
+    .split('|')
+    .map((part) => part.replace(/^[a-zA-Z0-9_.[\]]+:\s*/, '').trim())
+    .filter((part) => part.length > 0)
+  return parts.length > 0 ? parts.join(' ') : 'Check your job inputs and try again.'
+}
+
 export function getApiErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 400) {
+      return cleanValidationMessage(error.message)
+    }
+    if (error.status === 404) {
+      return 'That job ticket could not be found. Refresh the queue to see active jobs.'
+    }
+    if (error.status === 409) {
+      return `${error.message} The queue has been refreshed.`
+    }
+    if (error.status >= 500) {
+      return 'The lab queue server encountered an unexpected error. Wait a moment and retry.'
+    }
     return error.message
   }
-  return 'Unable to reach the order service. Check that the backend is running and try again.'
+  return 'Unable to reach the lab queue service. Check that the backend is running and try again.'
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -88,20 +108,12 @@ export function getOrderQueue(): Promise<Order[]> {
   return request<Order[]>('/orders/queue')
 }
 
-export function getOrder(id: number): Promise<Order> {
-  return request<Order>(`/orders/${id}`)
-}
-
 export function startOrder(id: number): Promise<Order> {
   return request<Order>(`/orders/${id}/start`, { method: 'PATCH' })
 }
 
 export function completeOrder(id: number): Promise<Order> {
   return request<Order>(`/orders/${id}/complete`, { method: 'PATCH' })
-}
-
-export function cancelOrder(id: number): Promise<Order> {
-  return request<Order>(`/orders/${id}/cancel`, { method: 'PATCH' })
 }
 
 export function getQueueMetrics(): Promise<QueueMetrics> {

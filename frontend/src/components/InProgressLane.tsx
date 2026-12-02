@@ -10,17 +10,14 @@ import { ErrorBanner } from './ErrorBanner'
 import { OrderTicket } from './OrderTicket'
 
 const IN_PROGRESS_SKELETON = (
-  <div
-    aria-busy="true"
-    aria-label="Loading in-progress orders"
-    className="space-y-2.5"
-  >
+  <div role="status" aria-busy="true" className="space-y-2.5">
+    <span className="visually-hidden">Loading active jobs</span>
     {[0, 1].map((item) => (
       <div
         key={item}
         className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3"
       >
-        <div className="h-3.5 w-10 rounded bg-[var(--bg-subtle)]" />
+        <div className="h-3.5 w-16 rounded bg-[var(--bg-subtle)]" />
         <div className="mt-2 h-4 w-28 rounded bg-[var(--bg-subtle)]" />
         <div className="mt-1.5 h-3 w-full rounded bg-[var(--bg-subtle)]" />
         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2">
@@ -45,12 +42,8 @@ export function InProgressCount() {
 export function InProgressLane() {
   const {
     data: orders,
-    error: queryError,
     isPending,
     isError: isQueryError,
-    isFetching,
-    errorUpdatedAt,
-    refetch,
   } = useOrdersByStatus('IN_PROGRESS')
 
   const { mutate: completeMutate } = useCompleteOrder()
@@ -58,9 +51,6 @@ export function InProgressLane() {
   const [pendingIds, setPendingIds] = useState<Record<number, true>>({})
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
-  const [dismissedQueryErrorAt, setDismissedQueryErrorAt] = useState<
-    number | null
-  >(null)
 
   const handleComplete = useCallback(
     (orderId: number) => {
@@ -92,39 +82,12 @@ export function InProgressLane() {
     [completeMutate],
   )
 
-  const handleRetry = useCallback(() => {
-    setDismissedQueryErrorAt(null)
-    void refetch()
-  }, [refetch])
-
-  const handleDismissQueryError = useCallback(() => {
-    setDismissedQueryErrorAt(errorUpdatedAt)
-  }, [errorUpdatedAt])
-
-  const handleDismissMutationError = useCallback(() => {
-    setMutationError(null)
-  }, [])
-
-  const showQueryError =
-    isQueryError &&
-    queryError !== null &&
-    dismissedQueryErrorAt !== errorUpdatedAt
-
   return (
     <div className="flex flex-col gap-3">
       {mutationError ? (
         <ErrorBanner
           message={mutationError}
-          onDismiss={handleDismissMutationError}
-        />
-      ) : null}
-
-      {showQueryError ? (
-        <ErrorBanner
-          message={getApiErrorMessage(queryError)}
-          onRetry={handleRetry}
-          isRetrying={isFetching}
-          onDismiss={orders ? handleDismissQueryError : undefined}
+          onDismiss={() => setMutationError(null)}
         />
       ) : null}
 
@@ -144,9 +107,14 @@ export function InProgressLane() {
         </ol>
       ) : !isQueryError ? (
         <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
-          Orders currently in preparation will appear here.
+          Print, 3D printing, and CNC runs currently on a machine will appear
+          here.
         </div>
-      ) : null}
+      ) : (
+        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-8 text-center text-xs text-[var(--ink-muted)]">
+          Waiting for connection to restore.
+        </div>
+      )}
     </div>
   )
 }

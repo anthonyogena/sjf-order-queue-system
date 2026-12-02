@@ -1,36 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { getApiErrorMessage, getOrderQueue } from '../api/orders'
-import {
-  orderKeys,
-  useCancelOrder,
-  usePendingQueue,
-  useStartOrder,
-} from '../hooks/useOrders'
+import { orderKeys, usePendingQueue, useStartOrder } from '../hooks/useOrders'
+import type { Order } from '../types/order'
 import { ErrorBanner } from './ErrorBanner'
 import { OrderTicket, type OrderTicketPendingAction } from './OrderTicket'
 
 const PENDING_SKELETON = (
-  <div
-    aria-busy="true"
-    aria-label="Loading pending orders"
-    className="space-y-2.5"
-  >
+  <div role="status" aria-busy="true" className="space-y-2.5">
+    <span className="visually-hidden">Loading queued jobs</span>
     {[0, 1, 2].map((item) => (
       <div
         key={item}
         className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3"
       >
-        <div className="flex items-center gap-2">
-          <div className="h-3.5 w-10 rounded bg-[var(--bg-subtle)]" />
-          {item === 0 ? (
-            <div className="h-3.5 w-10 rounded bg-[var(--bg-subtle)]" />
-          ) : null}
-        </div>
-        <div className="mt-2 h-4 w-28 rounded bg-[var(--bg-subtle)]" />
+        <div className="h-3.5 w-16 rounded bg-[var(--bg-subtle)]" />
+        <div className="mt-2 h-4 w-32 rounded bg-[var(--bg-subtle)]" />
         <div className="mt-1.5 h-3 w-full rounded bg-[var(--bg-subtle)]" />
-        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-2">
-          <div className="h-6 rounded bg-[var(--bg-subtle)]" />
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2">
           <div className="h-6 rounded bg-[var(--bg-subtle)]" />
           <div className="h-6 rounded bg-[var(--bg-subtle)]" />
         </div>
@@ -50,49 +37,33 @@ export function PendingQueueCount() {
 }
 
 export function PendingQueueLane() {
-  const {
-    data: orders,
-    error: queryError,
-    isPending,
-    isError: isQueryError,
-    isFetching,
-    errorUpdatedAt,
-    refetch,
-  } = usePendingQueue()
-
+  const { data: orders, isPending, isError: isQueryError } = usePendingQueue()
   const { mutate: startMutate } = useStartOrder()
-  const { mutate: cancelMutate } = useCancelOrder()
 
   const [pendingActions, setPendingActions] = useState<
     Record<number, OrderTicketPendingAction>
   >({})
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
-  const [dismissedQueryErrorAt, setDismissedQueryErrorAt] = useState<
-    number | null
-  >(null)
+  const [confirmOutOfOrderId, setConfirmOutOfOrderId] = useState<number | null>(
+    null,
+  )
+  const [isInteracting, setIsInteracting] = useState(false)
+  const [frozenOrders, setFrozenOrders] = useState<Order[] | null>(null)
 
-  const runOrderAction = useCallback(
-    (
-      orderId: number,
-      action: OrderTicketPendingAction,
-      mutate: (
-        id: number,
-        options: {
-          onError: (err: Error) => void
-          onSettled: () => void
-        },
-      ) => void,
-    ) => {
+  const executeStart = useCallback(
+    (orderId: number) => {
       if (pendingIdsRef.current.has(orderId)) {
         return
       }
 
       pendingIdsRef.current.add(orderId)
       setMutationError(null)
-      setPendingActions((prev) => ({ ...prev, [orderId]: action }))
+      setConfirmOutOfOrderId(null)
+      setFrozenOrders(null)
+      setPendingActions((prev) => ({ ...prev, [orderId]: 'start' }))
 
-      mutate(orderId, {
+      startMutate(orderId, {
         onError: (err) => {
           setMutationError(getApiErrorMessage(err))
         },
@@ -109,77 +80,116 @@ export function PendingQueueLane() {
         },
       })
     },
-    [],
+    [startMutate],
   )
 
-  const handleStart = useCallback(
-    (orderId: number) => runOrderAction(orderId, 'start', startMutate),
-    [runOrderAction, startMutate],
+  const visibleOrders = frozenOrders ?? orders
+  const isOrderPaused = frozenOrders !== null && orders !== undefined
+
+  const handleRequestStart = useCallback(
+    (orderId: number) => {
+      const list = frozenOrders ?? orders ?? []
+      const idx = list.findIndex((o) => o.id === orderId)
+      if (idx > 0) {
+        setFrozenOrders(list)
+        setConfirmOutOfOrderId(orderId)
+        return
+      }
+      executeStart(orderId)
+    },
+    [executeStart, frozenOrders, orders],
   )
 
-  const handleCancel = useCallback(
-    (orderId: number) => runOrderAction(orderId, 'cancel', cancelMutate),
-    [runOrderAction, cancelMutate],
+  const handleCancelConfirm = useCallback(() => {
+    setConfirmOutOfOrderId(null)
+    if (!isInteracting) {
+      setFrozenOrders(null)
+    }
+  }, [isInteracting])
+
+  const handleMouseEnter = useCallback(() => {
+    setIsInteracting(true)
+    if (orders && frozenOrders === null) {
+      setFrozenOrders(orders)
+    }
+  }, [frozenOrders, orders])
+
+  const handleMouseLeave = useCallback(() => {
+    setIsInteracting(false)
+    if (confirmOutOfOrderId === null) {
+      setFrozenOrders(null)
+    }
+  }, [confirmOutOfOrderId])
+
+  const handleFocusCapture = useCallback(() => {
+    setIsInteracting(true)
+    if (orders && frozenOrders === null) {
+      setFrozenOrders(orders)
+    }
+  }, [frozenOrders, orders])
+
+  const handleBlurCapture = useCallback(
+    (event: React.FocusEvent<HTMLOListElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        setIsInteracting(false)
+        if (confirmOutOfOrderId === null) {
+          setFrozenOrders(null)
+        }
+      }
+    },
+    [confirmOutOfOrderId],
   )
-
-  const handleRetry = useCallback(() => {
-    setDismissedQueryErrorAt(null)
-    void refetch()
-  }, [refetch])
-
-  const handleDismissQueryError = useCallback(() => {
-    setDismissedQueryErrorAt(errorUpdatedAt)
-  }, [errorUpdatedAt])
-
-  const handleDismissMutationError = useCallback(() => {
-    setMutationError(null)
-  }, [])
-
-  const showQueryError =
-    isQueryError &&
-    queryError !== null &&
-    dismissedQueryErrorAt !== errorUpdatedAt
 
   return (
     <div className="flex flex-col gap-3">
       {mutationError ? (
         <ErrorBanner
           message={mutationError}
-          onDismiss={handleDismissMutationError}
+          onDismiss={() => setMutationError(null)}
         />
       ) : null}
 
-      {showQueryError ? (
-        <ErrorBanner
-          message={getApiErrorMessage(queryError)}
-          onRetry={handleRetry}
-          isRetrying={isFetching}
-          onDismiss={orders ? handleDismissQueryError : undefined}
-        />
+      {isOrderPaused ? (
+        <p className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] text-[var(--ink-muted)]">
+          Queue re-ordering paused while inspecting tickets.
+        </p>
       ) : null}
 
       {isPending ? (
         PENDING_SKELETON
-      ) : orders && orders.length > 0 ? (
-        <ol role="list" className="m-0 list-none space-y-2.5 p-0">
-          {orders.map((order, index) => (
+      ) : visibleOrders && visibleOrders.length > 0 ? (
+        <ol
+          role="list"
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          onFocusCapture={handleFocusCapture}
+          onBlurCapture={handleBlurCapture}
+          className="m-0 list-none space-y-2.5 p-0"
+        >
+          {visibleOrders.map((order, index) => (
             <li key={order.id}>
               <OrderTicket
                 order={order}
-                isTopPriority={index === 0}
+                queueRank={index + 1}
                 pendingAction={pendingActions[order.id] ?? null}
-                onStart={handleStart}
-                onCancel={handleCancel}
+                confirmingOutOfOrder={confirmOutOfOrderId === order.id}
+                onStart={handleRequestStart}
+                onConfirmOutOfOrder={executeStart}
+                onCancelOutOfOrder={handleCancelConfirm}
               />
             </li>
           ))}
         </ol>
       ) : !isQueryError ? (
         <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
-          No pending orders in queue. New POS orders will appear here ranked by
-          SJF + aging priority.
+          No jobs in the waiting queue. Student print, 3D printing, and CNC
+          submissions appear here ordered by shortest estimated duration.
         </div>
-      ) : null}
+      ) : (
+        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-8 text-center text-xs text-[var(--ink-muted)]">
+          Waiting for connection to restore.
+        </div>
+      )}
     </div>
   )
 }
