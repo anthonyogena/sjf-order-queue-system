@@ -19,5 +19,7 @@ public interface OrderService {
 
     OrderResponse completeOrder(Long id);
 
+    OrderResponse cancelOrder(Long id);
+
     QueueMetricsResponse getMetrics();
 }

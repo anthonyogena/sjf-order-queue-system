@@ -1,32 +1,31 @@
-# React + TypeScript + Vite
+# Campus Print, 3D Printing & CNC Lab — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite client for the campus print, 3D printing, and CNC lab queue.
 
-Currently, two official plugins are available:
+## Routes
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `/` — **Student Self-Service Station**: browse lab presets, build a job batch, submit tickets, and track the live queue.
+- `/operator` — **Lab Technician Dashboard**: manage the pure SJF queue, start/complete/cancel jobs, and view queue metrics.
 
-## React Compiler
+## Scheduling Contract
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The backend ranks `PENDING` jobs by pure non-preemptive SJF:
 
-## Expanding the Oxlint configuration
+- shortest upfront `estimatedPrepTime` (burst time) first;
+- equal bursts break by earliest `createdAt`, then ascending `id`;
+- waiting time never changes rank (no aging);
+- started jobs are never preempted.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+The UI never shows aging or priority-drift badges. Tickets display the upfront burst time and elapsed wait time as `mm:ss` with tabular numerals. Cancelling a `PENDING` job from `/operator` asks for confirmation and removes the card from the cached lanes immediately.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Scripts
+
+```bash
+npm install       # install dependencies
+npm run dev       # start the Vite dev server
+npm test          # run Vitest
+npm run build     # type-check and build production assets
+npm run lint      # run Oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The API base URL defaults to `http://localhost:8080/api`. Override it with the `VITE_API_BASE_URL` environment variable.
