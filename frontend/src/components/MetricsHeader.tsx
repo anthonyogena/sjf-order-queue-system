@@ -72,10 +72,10 @@ export function MetricsHeader() {
   return (
     <section
       aria-label="Queue metrics"
-      className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)]"
+      className="border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] md:sticky md:top-0 md:z-20"
     >
-      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[var(--border-hairline)] pb-2.5 sm:pb-3">
+      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[var(--border-hairline)] pb-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)] sm:text-xl">
               Lab Technician Dashboard

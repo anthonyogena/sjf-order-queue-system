@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { memo, useMemo, useState } from 'react'
 import { listOrders } from '../api/orders'
-import { extractOrderCategories } from '../data/labPresets'
+import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import { orderKeys, useOrdersByStatus } from '../hooks/useOrders'
 import type { Order } from '../types/order'
 import { formatMmSs, formatTimestamp } from '../utils/formatters'
@@ -18,11 +18,11 @@ const COMPLETED_SKELETON = (
         className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="h-3.5 w-16 rounded bg-[var(--bg-subtle)]" />
-          <div className="h-3.5 w-16 rounded bg-[var(--bg-subtle)]" />
+          <div className="h-3.5 w-16 rounded bg-[var(--bg-track)]" />
+          <div className="h-3.5 w-16 rounded bg-[var(--bg-track)]" />
         </div>
-        <div className="mt-2 h-3 w-4/5 rounded bg-[var(--bg-subtle)]" />
-        <div className="mt-2.5 h-3 w-28 rounded bg-[var(--bg-subtle)]" />
+        <div className="mt-2 h-3 w-4/5 rounded bg-[var(--bg-track)]" />
+        <div className="mt-2.5 h-3 w-28 rounded bg-[var(--bg-track)]" />
       </div>
     ))}
   </div>
@@ -42,14 +42,20 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
   order: Order
 }) {
   const categories = extractOrderCategories(order.orderItems)
+  const singleCategory = categories.length === 1 ? categories[0] : null
+  const leftAccent = singleCategory
+    ? CATEGORY_THEME[singleCategory].leftAccentClass
+    : ''
 
   return (
-    <article className="min-w-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
+    <article
+      className={`min-w-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3 ${leftAccent}`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
           Ticket #{order.id}
         </h3>
-        <span className="truncate text-xs font-medium text-[var(--ink-primary)]">
+        <span className="min-w-0 max-w-full truncate text-xs font-medium text-[var(--ink-muted)]">
           {order.customerName}
         </span>
       </div>
@@ -64,7 +70,7 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
 
       <ul
         role="list"
-        className="mt-1.5 m-0 list-none space-y-0.5 p-0 text-xs leading-relaxed text-[var(--ink-muted)]"
+        className="mt-1.5 m-0 list-none space-y-0.5 p-0 text-xs leading-relaxed text-[var(--ink-primary)]"
       >
         {order.orderItems.map((item, idx) => (
           <li key={`${order.id}-item-${idx}`} className="wrap-anywhere">
@@ -166,7 +172,7 @@ export function CompletedLane() {
           will appear here.
         </div>
       ) : (
-        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-8 text-center text-xs text-[var(--ink-muted)]">
+        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           Waiting for connection to restore.
         </div>
       )}

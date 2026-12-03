@@ -1,72 +1,85 @@
 @import "tailwindcss";
 
 :root {
-  /* Warm archival drafting stock & elevated spec-sheet surfaces */
-  --bg-canvas: #f2efe9;
-  --bg-panel: #fcfbf8;
-  --bg-subtle: #e7e3da;
-  --bg-well: #f6f3ec;
-  --bg-selected: #ebf2fc;
+  /* Clean university engineering lab surfaces */
+  --bg-canvas: #F8FAFC;
+  --bg-panel: #FFFFFF;
+  --bg-well: #F8FAFC;
+  --bg-subtle: #F1F5F9;
+  --bg-track: #E2E8F0;
+  --bg-selected: #EFF6FF;
 
-  /* Committed anodized workshop slate-navy shell */
-  --bg-shell: #162131;
-  --bg-shell-elevated: #203047;
-  --bg-shell-hover: #293e5b;
-  --ink-on-shell: #f7f5f0;
-  --ink-shell-muted: #d3dce8;
-  --border-shell: #647fa3;
-  --focus-shell: #93c5fd;
-  --mark-workshop: #fbbf24;
+  /* Deep academic navy shell & subtle gold bottom accent */
+  --bg-shell: #0F2942;
+  --bg-shell-elevated: #173858;
+  --bg-shell-hover: #1E476E;
+  --ink-on-shell: #FFFFFF;
+  --ink-shell-muted: #E2E8F0;
+  --border-shell: #6E93B8;
+  --border-header-gold: #D4A017;
+  --mark-gold: #FBBF24;
+  --focus-shell: #93C5FD;
 
-  /* Carbon drafting ink hierarchy */
-  --ink-primary: #171614;
-  --ink-muted: #524f47;
+  /* Academic carbon slate ink hierarchy (WCAG AA/AAA verified) */
+  --ink-primary: #0F172A;
+  --ink-muted: #475569;
 
-  /* Structural & interactive boundary tokens */
-  --border-hairline: #d6d2c7;
-  --border-control: #66635b;
-  --border-control-hover: #42403a;
-  --border-error-strong: #c81e1e;
+  /* Structural card hairlines & WCAG 3:1+ interactive control borders */
+  --border-hairline: #CBD5E1;
+  --border-control: #64748B;
+  --border-control-hover: #475569;
+  --border-error-strong: #C81E1E;
 
-  /* Signature Blueprint Cobalt primary action */
-  --accent-primary: #164b96;
-  --accent-primary-hover: #113b78;
-  --accent-copper: #b45309;
+  /* Primary university engineering navy action */
+  --accent-primary: #0F2942;
+  --accent-primary-hover: #173B5E;
+  --accent-copper: #B45309;
 
   /* Queue lifecycle semantic tokens (exclusive to queue & sync states) */
-  --status-pending-ink: #854d0e;
-  --status-pending-bg: #fef3c7;
-  --status-pending-border: #d97706;
+  --status-pending-ink: #92400E;
+  --status-pending-bg: #FEF3C7;
+  --status-pending-header: #FFFBEB;
+  --status-pending-border: #D97706;
 
   --status-in-progress-ink: #075985;
-  --status-in-progress-bg: #e0f2fe;
-  --status-in-progress-border: #0284c7;
+  --status-in-progress-bg: #E0F2FE;
+  --status-in-progress-header: #F0F9FF;
+  --status-in-progress-border: #0284C7;
 
-  --status-completed-ink: #14532d;
-  --status-completed-bg: #dcfce7;
-  --status-completed-border: #16a34a;
+  --status-completed-ink: #14532D;
+  --status-completed-bg: #DCFCE7;
+  --status-completed-header: #ECFDF5;
+  --status-completed-border: #16A34A;
 
-  --status-cancel-ink: #991b1b;
-  --status-cancel-bg: #fee2e2;
-  --status-cancel-hover: #fecaca;
-  --status-cancel-border: #dc2626;
+  --status-cancel-ink: #991B1B;
+  --status-cancel-bg: #FEE2E2;
+  --status-cancel-hover: #FECACA;
+  --status-cancel-border: #DC2626;
 
-  /* Material-derived equipment category tokens (distinct from queue states) */
-  --cat-doc-ink: #292724;
-  --cat-doc-bg: #ece9e1;
-  --cat-doc-border: #a8a29e;
+  /* Department-coded lab category tokens (3px accent, active tint, muted pill) */
+  --cat-doc-accent: #1D4ED8;
+  --cat-doc-tint: #EFF6FF;
+  --cat-doc-bg: #EFF6FF;
+  --cat-doc-border: #BFDBFE;
+  --cat-doc-ink: #1E3A8A;
 
-  --cat-photo-ink: #701a75;
-  --cat-photo-bg: #fae8ff;
-  --cat-photo-border: #c084fc;
+  --cat-photo-accent: #B45309;
+  --cat-photo-tint: #FEFCE8;
+  --cat-photo-bg: #FEF7E0;
+  --cat-photo-border: #E5C97B;
+  --cat-photo-ink: #78350F;
 
-  --cat-3d-ink: #115e59;
-  --cat-3d-bg: #ccfbf1;
-  --cat-3d-border: #14b8a6;
+  --cat-3d-accent: #15803D;
+  --cat-3d-tint: #F0FDF4;
+  --cat-3d-bg: #ECFDF5;
+  --cat-3d-border: #A7F3D0;
+  --cat-3d-ink: #14532D;
 
-  --cat-cnc-ink: #9a3412;
-  --cat-cnc-bg: #ffedd5;
-  --cat-cnc-border: #ea580c;
+  --cat-cnc-accent: #881337;
+  --cat-cnc-tint: #FDF2F4;
+  --cat-cnc-bg: #FDF2F4;
+  --cat-cnc-border: #F2B8C6;
+  --cat-cnc-ink: #881337;
 
   --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;

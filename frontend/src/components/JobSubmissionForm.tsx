@@ -75,7 +75,8 @@ export function JobSubmissionForm({
     trimmedDraftSnapshot.durationText.length > 0
 
   const isEmpty = batchItems.length === 0
-  const hasAnyResettable = !isEmpty || requesterName.trim().length > 0 || hasUnsavedCustomInput
+  const hasAnyResettable =
+    !isEmpty || requesterName.trim().length > 0 || hasUnsavedCustomInput
 
   function handleReset() {
     setValidationError(null)
@@ -155,10 +156,10 @@ export function JobSubmissionForm({
       aria-labelledby="batch-sidebar-heading"
       className="min-w-0 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:sticky lg:top-4 lg:self-start"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2">
         <h2
           id="batch-sidebar-heading"
-          className="text-base font-semibold tracking-tight text-[var(--ink-primary)]"
+          className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
         >
           Job Batch Summary
         </h2>
@@ -167,19 +168,13 @@ export function JobSubmissionForm({
         </span>
       </div>
 
-      <div className="p-4">
+      <div className="p-3.5">
         <div
           aria-hidden="true"
-          className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+          className="mb-3 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-track)]"
         >
           <div
-            className={`h-full transition-[width] duration-200 ${
-              clampedDuration >= MAX_BATCH_BURST_MINUTES
-                ? 'bg-[var(--border-error-strong)]'
-                : clampedDuration >= Math.round(MAX_BATCH_BURST_MINUTES * 0.85)
-                  ? 'bg-[var(--accent-copper)]'
-                  : 'bg-[var(--accent-primary)]'
-            }`}
+            className="h-full bg-[var(--bg-shell)] transition-[width] duration-200"
             style={{ width: `${fillPercent}%` }}
           />
         </div>
@@ -188,15 +183,15 @@ export function JobSubmissionForm({
           <div
             role="status"
             aria-live="polite"
-            className="mb-4 rounded-md border border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] p-3 text-xs text-[var(--status-completed-ink)]"
+            className="mb-3 rounded-md border border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] p-3 text-xs text-[var(--status-completed-ink)]"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2">
+              <div className="flex min-w-0 flex-1 items-start gap-2">
                 <CheckCircle2
                   className="mt-0.5 size-4 shrink-0"
                   aria-hidden="true"
                 />
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="font-semibold">
                     {lastConfirmedTickets.length === 1
                       ? `Ticket #${lastConfirmedTickets[0].order.id} queued`
@@ -238,13 +233,13 @@ export function JobSubmissionForm({
             void handleSubmit(e)
           }}
           aria-labelledby="batch-sidebar-heading"
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
         >
           {batchItems.length > 0 ? (
             <ul
               role="list"
               aria-label="Selected batch items"
-              className="m-0 flex max-h-[40dvh] list-none flex-col divide-y divide-[var(--border-hairline)] overflow-y-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0"
+              className="m-0 flex max-h-[36dvh] list-none flex-col divide-y divide-[var(--border-hairline)] overflow-y-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0"
             >
               {batchItems.map((item) => {
                 const formattedLabel = formatBatchItemLabel(
@@ -279,7 +274,7 @@ export function JobSubmissionForm({
               })}
             </ul>
           ) : (
-            <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-6 text-center text-xs text-[var(--ink-muted)]">
+            <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-5 text-center text-xs text-[var(--ink-muted)]">
               No job items selected yet. Choose presets or add a custom file to
               calculate estimated duration.
             </div>
@@ -303,7 +298,7 @@ export function JobSubmissionForm({
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between border-y border-[var(--border-hairline)] py-2.5 text-sm">
+          <div className="flex items-center justify-between border-y border-[var(--border-hairline)] py-2 text-sm">
             <span className="font-medium text-[var(--ink-muted)]">
               Total Est. Duration
             </span>
@@ -312,19 +307,13 @@ export function JobSubmissionForm({
             </span>
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1">
             <label
               htmlFor={requesterId}
               className="text-xs font-medium text-[var(--ink-primary)]"
             >
               Requester Name (optional)
             </label>
-            <span
-              id={requesterHintId}
-              className="text-[11px] text-[var(--ink-muted)]"
-            >
-              Leave blank to submit automatically as Station Guest.
-            </span>
             <input
               id={requesterId}
               name="requesterName"
@@ -340,8 +329,14 @@ export function JobSubmissionForm({
                 }
               }}
               aria-describedby={requesterHintId}
-              className="min-h-11 w-full rounded-md border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-2 text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors hover:border-[var(--border-control-hover)] sm:text-sm"
+              className="h-11 w-full rounded-md border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-2 text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors hover:border-[var(--border-control-hover)] sm:text-sm"
             />
+            <p
+              id={requesterHintId}
+              className="text-[11px] leading-snug text-[var(--ink-muted)]"
+            >
+              Leave blank to submit automatically as Station Guest.
+            </p>
           </div>
 
           {activeAlert ? (
@@ -354,7 +349,9 @@ export function JobSubmissionForm({
                   className="mt-0.5 size-3.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{activeAlert}</span>
+                <span className="min-w-0 flex-1 wrap-anywhere">
+                  {activeAlert}
+                </span>
               </div>
               {hasUnsavedCustomInput &&
               trimmedDraftSnapshot.filename.length > 0 ? (
@@ -376,11 +373,11 @@ export function JobSubmissionForm({
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             <button
               type="submit"
               disabled={isEmpty || isSubmitting}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:text-[var(--ink-muted)]"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:text-[var(--ink-muted)]"
             >
               {isSubmitting ? (
                 <>

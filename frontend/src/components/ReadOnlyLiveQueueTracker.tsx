@@ -1,7 +1,7 @@
 import { CheckCircle2, Clock, Cpu } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { getApiErrorMessage } from '../api/orders'
-import { extractOrderCategories } from '../data/labPresets'
+import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import { useOrdersByStatus, usePendingQueue } from '../hooks/useOrders'
 import type { Order } from '../types/order'
 import { formatMmSs, formatTimestamp } from '../utils/formatters'
@@ -34,18 +34,23 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
   showCompletedAt?: boolean
 }) {
   const categories = extractOrderCategories(order.orderItems)
+  const singleCategory = categories.length === 1 ? categories[0] : null
+  const leftAccent =
+    !isMine && singleCategory
+      ? CATEGORY_THEME[singleCategory].leftAccentClass
+      : ''
 
   return (
     <article
       className={`min-w-0 rounded-md border p-3 ${
         isMine
           ? 'border-[var(--accent-primary)] bg-[var(--bg-selected)]'
-          : 'border-[var(--border-hairline)] bg-[var(--bg-panel)]'
+          : `border-[var(--border-hairline)] bg-[var(--bg-panel)] ${leftAccent}`
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <h4 className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <h4 className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
             Ticket #{order.id}
           </h4>
           {rank !== undefined ? (
@@ -65,7 +70,7 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
             </span>
           ) : null}
         </div>
-        <span className="truncate text-xs text-[var(--ink-muted)]">
+        <span className="min-w-0 max-w-full truncate text-xs font-medium text-[var(--ink-muted)]">
           {order.customerName}
         </span>
       </div>
@@ -84,7 +89,7 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
 
       <dl className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div>
-          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Burst</dt>
+          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Duration</dt>
           <dd className="font-mono font-medium tabular-nums text-[var(--ink-primary)]">
             {formatMmSs(order.estimatedPrepTime * 60)}
           </dd>
@@ -139,7 +144,7 @@ function TrackerColumn({
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
       <div
-        className={`flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3 ${headerClass}`}
+        className={`flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2.5 ${headerClass}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -148,28 +153,24 @@ function TrackerColumn({
           </h3>
         </div>
         <span
-          className={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-medium tabular-nums ${countClass}`}
+          className={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${countClass}`}
         >
           {orders?.length ?? 0}
         </span>
       </div>
 
-      <div className="flex-1 bg-[var(--bg-well)] p-4">
+      <div className="flex-1 bg-[var(--bg-well)] p-3.5">
         {isPending ? (
-          <div
-            role="status"
-            aria-busy="true"
-            className="space-y-2.5"
-          >
+          <div role="status" aria-busy="true" className="space-y-2.5">
             <span className="visually-hidden">Loading {title}</span>
             {[0, 1].map((item) => (
               <div
                 key={item}
-                className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] p-3"
+                className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3"
               >
-                <div className="h-3.5 w-20 rounded bg-[var(--bg-subtle)]" />
-                <div className="mt-2 h-4 w-4/5 rounded bg-[var(--bg-subtle)]" />
-                <div className="mt-2.5 h-3 w-32 rounded bg-[var(--bg-subtle)]" />
+                <div className="h-3.5 w-20 rounded bg-[var(--bg-track)]" />
+                <div className="mt-2 h-4 w-4/5 rounded bg-[var(--bg-track)]" />
+                <div className="mt-2.5 h-3 w-32 rounded bg-[var(--bg-track)]" />
               </div>
             ))}
           </div>
@@ -187,11 +188,11 @@ function TrackerColumn({
             ))}
           </ol>
         ) : !isError ? (
-          <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-8 text-center text-xs text-[var(--ink-muted)]">
+          <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
             {emptyMessage}
           </div>
         ) : (
-          <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-8 text-center text-xs text-[var(--ink-muted)]">
+          <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
             Waiting for connection to restore.
           </div>
         )}
@@ -280,12 +281,12 @@ export function ReadOnlyLiveQueueTracker({
   return (
     <section
       aria-labelledby="live-queue-tracker-heading"
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-2.5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2
           id="live-queue-tracker-heading"
-          className="text-base font-semibold tracking-tight text-[var(--ink-primary)]"
+          className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
         >
           Live Lab Queue &amp; Pickup Board
         </h2>
@@ -298,9 +299,9 @@ export function ReadOnlyLiveQueueTracker({
       {myTickets.length > 0 ? (
         <div
           aria-label="Your recent tickets"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-primary)] bg-[var(--bg-selected)] px-3.5 py-2.5 text-xs"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-primary)] bg-[var(--bg-selected)] px-3.5 py-2 text-xs"
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="font-semibold text-[var(--ink-primary)]">
               Your Tickets:
             </span>
@@ -313,7 +314,7 @@ export function ReadOnlyLiveQueueTracker({
                     key={ticket.id}
                     className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] tabular-nums ${
                       isReady
-                        ? 'border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] text-[var(--status-completed-ink)] font-semibold'
+                        ? 'border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] font-semibold text-[var(--status-completed-ink)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-primary)]'
                     }`}
                   >
@@ -337,7 +338,7 @@ export function ReadOnlyLiveQueueTracker({
           <button
             type="button"
             onClick={onClearMyTickets}
-            className="touch-target rounded px-2 text-xs font-medium text-[var(--ink-muted)] underline hover:text-[var(--ink-primary)]"
+            className="touch-target shrink-0 rounded px-2 text-xs font-medium text-[var(--ink-muted)] underline hover:text-[var(--ink-primary)]"
           >
             Clear ticket list
           </button>
@@ -353,7 +354,7 @@ export function ReadOnlyLiveQueueTracker({
         />
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
         <TrackerColumn
           title="In Progress on Machines"
           emptyMessage="No print, 3D printing, or CNC jobs are currently running."
@@ -361,7 +362,7 @@ export function ReadOnlyLiveQueueTracker({
           isPending={inProgressQuery.isPending}
           isError={inProgressQuery.isError}
           myTicketIds={myTicketIds}
-          headerClass="bg-[var(--status-in-progress-bg)] text-[var(--status-in-progress-ink)]"
+          headerClass="bg-[var(--status-in-progress-header)] text-[var(--status-in-progress-ink)]"
           countClass="border border-[var(--status-in-progress-border)] bg-[var(--bg-panel)] text-[var(--status-in-progress-ink)]"
           Icon={Cpu}
         />
@@ -374,7 +375,7 @@ export function ReadOnlyLiveQueueTracker({
           isError={pendingQuery.isError}
           showRank
           myTicketIds={myTicketIds}
-          headerClass="bg-[var(--status-pending-bg)] text-[var(--status-pending-ink)]"
+          headerClass="bg-[var(--status-pending-header)] text-[var(--status-pending-ink)]"
           countClass="border border-[var(--status-pending-border)] bg-[var(--bg-panel)] text-[var(--status-pending-ink)]"
           Icon={Clock}
         />
@@ -387,7 +388,7 @@ export function ReadOnlyLiveQueueTracker({
           isError={completedQuery.isError}
           showCompletedAt
           myTicketIds={myTicketIds}
-          headerClass="bg-[var(--status-completed-bg)] text-[var(--status-completed-ink)]"
+          headerClass="bg-[var(--status-completed-header)] text-[var(--status-completed-ink)]"
           countClass="border border-[var(--status-completed-border)] bg-[var(--bg-panel)] text-[var(--status-completed-ink)]"
           Icon={CheckCircle2}
         />
