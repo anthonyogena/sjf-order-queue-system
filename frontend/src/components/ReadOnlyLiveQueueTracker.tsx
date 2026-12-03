@@ -84,9 +84,9 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
 
       <dl className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div>
-          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Duration</dt>
+          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Burst</dt>
           <dd className="font-mono font-medium tabular-nums text-[var(--ink-primary)]">
-            {order.estimatedPrepTime} min
+            {formatMmSs(order.estimatedPrepTime * 60)}
           </dd>
         </div>
         {showCompletedAt ? (

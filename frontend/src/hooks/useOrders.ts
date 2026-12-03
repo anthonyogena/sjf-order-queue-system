@@ -1,5 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
+import {
+  cancelOrder,
   completeOrder,
   createOrder,
   getOrderQueue,
@@ -14,6 +20,7 @@ import type {
   OrderStatus,
   QueueMetrics,
 } from '../types/order'
+import { withoutOrder } from '../utils/orders'
 
 const STATUS_POLL_INTERVAL: Partial<Record<OrderStatus, number>> = {
   IN_PROGRESS: 3000,
@@ -53,11 +60,26 @@ export function useQueueMetrics() {
   })
 }
 
+export function removeOrderFromListCaches(
+  queryClient: QueryClient,
+  orderId: number,
+): void {
+  queryClient.setQueryData<Order[]>(orderKeys.queue(), (orders) =>
+    withoutOrder(orders, orderId),
+  )
+  queryClient.setQueriesData<Order[]>({ queryKey: orderKeys.lists() }, (orders) =>
+    withoutOrder(orders, orderId),
+  )
+}
+
 function useOrderAction(mutationFn: (id: number) => Promise<Order>) {
   const queryClient = useQueryClient()
 
   return useMutation<Order, ApiError | Error, number>({
     mutationFn,
+    onSuccess: (order) => {
+      removeOrderFromListCaches(queryClient, order.id)
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: orderKeys.all })
     },
@@ -81,4 +103,8 @@ export function useStartOrder() {
 
 export function useCompleteOrder() {
   return useOrderAction(completeOrder)
+}
+
+export function useCancelOrder() {
+  return useOrderAction(cancelOrder)
 }

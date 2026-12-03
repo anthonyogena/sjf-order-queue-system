@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { getApiErrorMessage, getOrderQueue } from '../api/orders'
-import { orderKeys, usePendingQueue, useStartOrder } from '../hooks/useOrders'
+import {
+  orderKeys,
+  useCancelOrder,
+  usePendingQueue,
+  useStartOrder,
+} from '../hooks/useOrders'
 import type { Order } from '../types/order'
 import { ErrorBanner } from './ErrorBanner'
 import { OrderTicket, type OrderTicketPendingAction } from './OrderTicket'
@@ -39,6 +44,7 @@ export function PendingQueueCount() {
 export function PendingQueueLane() {
   const { data: orders, isPending, isError: isQueryError } = usePendingQueue()
   const { mutate: startMutate } = useStartOrder()
+  const { mutate: cancelMutate } = useCancelOrder()
 
   const [pendingActions, setPendingActions] = useState<
     Record<number, OrderTicketPendingAction>
@@ -46,6 +52,9 @@ export function PendingQueueLane() {
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [confirmOutOfOrderId, setConfirmOutOfOrderId] = useState<number | null>(
+    null,
+  )
+  const [confirmingCancelId, setConfirmingCancelId] = useState<number | null>(
     null,
   )
   const [isInteracting, setIsInteracting] = useState(false)
@@ -83,11 +92,45 @@ export function PendingQueueLane() {
     [startMutate],
   )
 
+  const executeCancel = useCallback(
+    (orderId: number) => {
+      if (pendingIdsRef.current.has(orderId)) {
+        return
+      }
+
+      pendingIdsRef.current.add(orderId)
+      setMutationError(null)
+      setConfirmingCancelId(null)
+      setConfirmOutOfOrderId(null)
+      setFrozenOrders(null)
+      setPendingActions((prev) => ({ ...prev, [orderId]: 'cancel' }))
+
+      cancelMutate(orderId, {
+        onError: (err) => {
+          setMutationError(getApiErrorMessage(err))
+        },
+        onSettled: () => {
+          pendingIdsRef.current.delete(orderId)
+          setPendingActions((prev) => {
+            if (!(orderId in prev)) {
+              return prev
+            }
+            const next = { ...prev }
+            delete next[orderId]
+            return next
+          })
+        },
+      })
+    },
+    [cancelMutate],
+  )
+
   const visibleOrders = frozenOrders ?? orders
   const isOrderPaused = frozenOrders !== null && orders !== undefined
 
   const handleRequestStart = useCallback(
     (orderId: number) => {
+      setConfirmingCancelId(null)
       const list = frozenOrders ?? orders ?? []
       const idx = list.findIndex((o) => o.id === orderId)
       if (idx > 0) {
@@ -99,6 +142,18 @@ export function PendingQueueLane() {
     },
     [executeStart, frozenOrders, orders],
   )
+
+  const handleRequestCancel = useCallback((orderId: number) => {
+    setConfirmOutOfOrderId(null)
+    setConfirmingCancelId(orderId)
+  }, [])
+
+  const handleDismissCancel = useCallback(() => {
+    setConfirmingCancelId(null)
+    if (!isInteracting) {
+      setFrozenOrders(null)
+    }
+  }, [isInteracting])
 
   const handleCancelConfirm = useCallback(() => {
     setConfirmOutOfOrderId(null)
@@ -116,10 +171,10 @@ export function PendingQueueLane() {
 
   const handleMouseLeave = useCallback(() => {
     setIsInteracting(false)
-    if (confirmOutOfOrderId === null) {
+    if (confirmOutOfOrderId === null && confirmingCancelId === null) {
       setFrozenOrders(null)
     }
-  }, [confirmOutOfOrderId])
+  }, [confirmOutOfOrderId, confirmingCancelId])
 
   const handleFocusCapture = useCallback(() => {
     setIsInteracting(true)
@@ -132,12 +187,12 @@ export function PendingQueueLane() {
     (event: React.FocusEvent<HTMLOListElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget)) {
         setIsInteracting(false)
-        if (confirmOutOfOrderId === null) {
+        if (confirmOutOfOrderId === null && confirmingCancelId === null) {
           setFrozenOrders(null)
         }
       }
     },
-    [confirmOutOfOrderId],
+    [confirmOutOfOrderId, confirmingCancelId],
   )
 
   return (
@@ -173,9 +228,13 @@ export function PendingQueueLane() {
                 queueRank={index + 1}
                 pendingAction={pendingActions[order.id] ?? null}
                 confirmingOutOfOrder={confirmOutOfOrderId === order.id}
+                isConfirmingCancel={confirmingCancelId === order.id}
                 onStart={handleRequestStart}
                 onConfirmOutOfOrder={executeStart}
                 onCancelOutOfOrder={handleCancelConfirm}
+                onCancel={handleRequestCancel}
+                onConfirmCancel={executeCancel}
+                onDismissCancel={handleDismissCancel}
               />
             </li>
           ))}

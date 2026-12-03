@@ -108,12 +108,23 @@ export function getOrderQueue(): Promise<Order[]> {
   return request<Order[]>('/orders/queue')
 }
 
+export function cancelOrder(id: number): Promise<Order> {
+  return request<Order>(`/orders/${id}/cancel`, { method: 'PATCH' })
+}
+
 export function startOrder(id: number): Promise<Order> {
   return request<Order>(`/orders/${id}/start`, { method: 'PATCH' })
 }
 
 export function completeOrder(id: number): Promise<Order> {
   return request<Order>(`/orders/${id}/complete`, { method: 'PATCH' })
+}
+
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+    return false
+  }
+  return failureCount < 1
 }
 
 export function getQueueMetrics(): Promise<QueueMetrics> {

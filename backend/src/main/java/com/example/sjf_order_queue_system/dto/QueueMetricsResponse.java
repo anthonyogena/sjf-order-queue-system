@@ -4,5 +4,6 @@ public record QueueMetricsResponse(
         long pendingCount,
         long inProgressCount,
         long completedCount,
-        double averageWaitMinutes
+        double averageWaitMinutes,
+        double averageTurnaroundMinutes
 ) {}

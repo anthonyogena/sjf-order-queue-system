@@ -1,6 +1,11 @@
-# SJF Order Queue System
+# Campus Print, 3D Printing & CNC Lab Queue
 
-A decoupled Food & Beverage (F&B) kitchen order management system powered by a **Shortest Job First (SJF) with Dynamic Aging** scheduling algorithm. Short orders move to the front of the queue for rapid turnaround, while waiting orders gradually gain priority over time to prevent starvation.
+A campus lab job queue for **document printing, photo batches, 3D printing, and CNC milling**, powered by **pure non-preemptive Shortest Job First (SJF)** scheduling. Short jobs such as a two-page handout clear the queue immediately, while longer 3D prints or thesis bindings wait for an off-peak gap instead of being artificially aged forward.
+
+The application exposes two routes:
+
+- `/` — **Student Self-Service Station**: choose lab presets, build a batch, submit jobs, and track your tickets.
+- `/operator` — **Lab Technician Dashboard**: monitor the SJF queue, start/complete/cancel jobs, and view queue KPIs.
 
 ---
 
@@ -9,29 +14,32 @@ A decoupled Food & Beverage (F&B) kitchen order management system powered by a *
 ```text
 sjf-order-queue-system/
 ├── backend/          # Java 21 + Spring Boot 4.1.1 REST API + PostgreSQL
-├── frontend/         # Decoupled client UI (React / Vite)
+├── frontend/         # React 19 + TypeScript + Vite + TanStack Query
 └── README.md
 ```
 
-### Priority Scoring Formula
-Every `PENDING` order is ranked by ascending priority score (lowest score = highest priority):
+### Scheduling Rules
 
-$$\text{Priority Score} = \text{prepTimeMinutes} - \left(\frac{\text{waitSeconds}}{60} \times 0.5\right)$$
+`GET /api/orders/queue` returns only `PENDING` jobs in strict SJF order:
 
-* **Short orders** start with a lower base score and get served immediately.
-* **Aging factor (`0.5` pts/min)** reduces the score as an order waits, guaranteeing older complex orders never starve indefinitely.
+1. **Shortest upfront burst first** — ascending `estimatedPrepTime` (the job's estimated duration in minutes).
+2. **FIFO tie-break** — equal burst times fall back to ascending `createdAt`, then ascending `id`.
+3. **No aging** — waiting time never changes a job's rank. A 90-minute 3D print does not jump ahead of a fresh 1-minute print.
+4. **Non-preemptive** — once a technician starts a job, it runs to completion without interruption.
+
+The legacy `priorityScore` field remains in the response for client compatibility, but it is now simply the fixed upfront burst time and never drifts over time.
 
 ---
 
 ## Local Setup
 
 ### 1. Prerequisites
-* **Java 21** (JDK 21+)
-* **PostgreSQL 15+** running locally on port `5432`
-* **Node.js 20+** (for `frontend/`)
+- **Java 21** (JDK 21+)
+- **PostgreSQL 15+** running locally on port `5432`
+- **Node.js 20+** (for `frontend/`)
 
 ### 2. Database & Backend (`backend/`)
-1. Create a PostgreSQL database named `sjf_order_queue` (or match your `.env` URL).
+1. Create a PostgreSQL database (default configuration expects `sjf_queue`).
 2. Copy the environment template inside `backend/`:
    ```bash
    cd backend
@@ -39,7 +47,7 @@ $$\text{Priority Score} = \text{prepTimeMinutes} - \left(\frac{\text{waitSeconds
    ```
 3. Fill in your local PostgreSQL credentials in `backend/.env`:
    ```env
-   DB_URL=jdbc:postgresql://localhost:5432/sjf_order_queue
+   DB_URL=jdbc:postgresql://localhost:5432/sjf_queue
    DB_USERNAME=postgres
    DB_PASSWORD=your_postgres_password
    ```
@@ -49,13 +57,13 @@ $$\text{Priority Score} = \text{prepTimeMinutes} - \left(\frac{\text{waitSeconds
    ```
 
 ### 3. Frontend (`frontend/`)
-1. Navigate to `frontend/` and install dependencies:
+1. Install dependencies and start the dev server:
    ```bash
    cd frontend
    npm install
    npm run dev
    ```
-2. Configure the frontend API base URL to `http://localhost:8080/api`.
+2. The frontend calls `http://localhost:8080/api` by default. Override it with `VITE_API_BASE_URL` if needed.
 
 ---
 
@@ -65,14 +73,13 @@ Base URL: `http://localhost:8080/api`
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/orders` | Create a new order (`PENDING`) |
-| `GET` | `/orders` | List all orders (supports optional `?status=` filter) |
-| `GET` | `/orders/queue` | Fetch `PENDING` orders sorted by SJF + Aging priority |
-| `GET` | `/orders/{id}` | Get details for a single order |
-| `PATCH` | `/orders/{id}/start` | Transition order from `PENDING` $\rightarrow$ `IN_PROGRESS` |
-| `PATCH` | `/orders/{id}/complete` | Transition order from `IN_PROGRESS` $\rightarrow$ `COMPLETED` |
-| `PATCH` | `/orders/{id}/cancel` | Cancel a `PENDING` order (`CANCELLED`) |
-| `GET` | `/orders/metrics` | Retrieve real-time queue KPIs & wait time statistics |
+| `POST` | `/orders` | Create a new `PENDING` lab job |
+| `GET` | `/orders` | List orders by `?status=` (defaults to `PENDING`) |
+| `GET` | `/orders/queue` | Fetch `PENDING` jobs sorted by pure non-preemptive SJF |
+| `PATCH` | `/orders/{id}/start` | Transition `PENDING` → `IN_PROGRESS` |
+| `PATCH` | `/orders/{id}/complete` | Transition `IN_PROGRESS` → `COMPLETED` |
+| `PATCH` | `/orders/{id}/cancel` | Cancel a `PENDING` job (`CANCELLED`) |
+| `GET` | `/orders/metrics` | Queue counts plus average wait and turnaround minutes |
 
 ### Sample Payloads
 
@@ -80,10 +87,12 @@ Base URL: `http://localhost:8080/api`
 ```json
 {
   "customerName": "Alex",
-  "items": "1x Iced Latte, 1x Croissant",
-  "estimatedPrepTimeMinutes": 4
+  "orderItems": ["lab_report_2p.pdf (Document Print)"],
+  "estimatedPrepTime": 4
 }
 ```
+
+A blank requester name is serialized by the UI as `"Station Guest"`.
 
 #### `GET /api/orders/queue` — Response (`200 OK`)
 ```json
@@ -91,14 +100,14 @@ Base URL: `http://localhost:8080/api`
   {
     "id": 12,
     "customerName": "Alex",
-    "items": "1x Iced Latte, 1x Croissant",
-    "estimatedPrepTimeMinutes": 4,
+    "orderItems": ["lab_report_2p.pdf (Document Print)"],
+    "estimatedPrepTime": 4,
     "status": "PENDING",
-    "waitSeconds": 90,
-    "priorityScore": 3.25,
-    "createdAt": "2026-11-14T13:30:00Z",
+    "createdAt": "2026-11-14T13:30:00",
     "startedAt": null,
-    "completedAt": null
+    "completedAt": null,
+    "waitingSeconds": 90,
+    "priorityScore": 4.0
   }
 ]
 ```
@@ -109,10 +118,12 @@ Base URL: `http://localhost:8080/api`
   "pendingCount": 4,
   "inProgressCount": 2,
   "completedCount": 19,
-  "averageWaitTimeSeconds": 142.5,
-  "averageTurnaroundTimeSeconds": 385.0
+  "averageWaitMinutes": 2.38,
+  "averageTurnaroundMinutes": 6.42
 }
 ```
+
+`createdAt`, `startedAt`, and `completedAt` are server-local `LocalDateTime` values without an offset; the UI displays the wall-clock time verbatim. `waitingSeconds` is in seconds. `averageWaitMinutes` is the mean `startedAt - createdAt` over `COMPLETED` orders; `averageTurnaroundMinutes` is the mean `completedAt - createdAt` over `COMPLETED` orders. Both averages are in minutes and render as `mm:ss` in the dashboard. `CANCELLED` is a terminal status, and cancelled jobs are excluded from the PENDING queue.
 
 #### Error Response Format (`400` / `404` / `409`)
 ```json
@@ -120,9 +131,27 @@ Base URL: `http://localhost:8080/api`
   "timestamp": "2026-11-14T13:35:00Z",
   "status": 409,
   "error": "Conflict",
-  "message": "Cannot start order 12 because its current status is COMPLETED",
-  "path": "/api/orders/12/start"
+  "message": "Only PENDING orders can be cancelled.",
+  "path": "/api/orders/12/cancel"
 }
+```
+
+---
+
+## Verification
+
+### Backend
+```bash
+cd backend
+./mvnw test
+```
+
+### Frontend
+```bash
+cd frontend
+npm test
+npm run build
+npm run lint
 ```
 
 ---

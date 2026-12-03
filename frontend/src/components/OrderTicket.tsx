@@ -1,20 +1,24 @@
-import { Check, Loader2, Play } from 'lucide-react'
+import { Ban, Check, Loader2, Play } from 'lucide-react'
 import { memo } from 'react'
 import { extractOrderCategories } from '../data/labPresets'
 import type { Order } from '../types/order'
 import { formatMmSs, formatTimestamp } from '../utils/formatters'
 import { CategoryBadge } from './CategoryBadge'
 
-export type OrderTicketPendingAction = 'start' | 'complete'
+export type OrderTicketPendingAction = 'start' | 'complete' | 'cancel'
 
 export interface OrderTicketProps {
   order: Order
   queueRank?: number
   pendingAction?: OrderTicketPendingAction | null
   confirmingOutOfOrder?: boolean
+  isConfirmingCancel?: boolean
   onStart?: (orderId: number) => void
   onConfirmOutOfOrder?: (orderId: number) => void
   onCancelOutOfOrder?: () => void
+  onCancel?: (orderId: number) => void
+  onConfirmCancel?: (orderId: number) => void
+  onDismissCancel?: () => void
   onComplete?: (orderId: number) => void
 }
 
@@ -23,19 +27,24 @@ export const OrderTicket = memo(function OrderTicket({
   queueRank,
   pendingAction = null,
   confirmingOutOfOrder = false,
+  isConfirmingCancel = false,
   onStart,
   onConfirmOutOfOrder,
   onCancelOutOfOrder,
+  onCancel,
+  onConfirmCancel,
+  onDismissCancel,
   onComplete,
 }: OrderTicketProps) {
   const isBusy = pendingAction !== null
-  const isNextPriority = queueRank === 1
+  const isNextInQueue = queueRank === 1
   const categories = extractOrderCategories(order.orderItems)
+  const burstTime = formatMmSs(order.estimatedPrepTime * 60)
 
   return (
     <article
       className={`min-w-0 rounded-md border p-3 ${
-        isNextPriority
+        isNextInQueue
           ? 'border-[var(--accent-primary)] bg-[var(--bg-selected)]'
           : 'border-[var(--border-hairline)] bg-[var(--bg-panel)]'
       }`}
@@ -48,12 +57,12 @@ export const OrderTicket = memo(function OrderTicket({
           {queueRank !== undefined ? (
             <span
               className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                isNextPriority
+                isNextInQueue
                   ? 'bg-[var(--accent-primary)] text-white'
                   : 'border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
               }`}
             >
-              {isNextPriority ? '#1 Next' : `#${queueRank}`}
+              {isNextInQueue ? '#1 Next' : `#${queueRank}`}
             </span>
           ) : null}
         </div>
@@ -83,9 +92,9 @@ export const OrderTicket = memo(function OrderTicket({
 
       <dl className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1.5 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div className="min-w-0">
-          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Duration</dt>
+          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Burst</dt>
           <dd className="font-mono font-medium tabular-nums text-[var(--ink-primary)]">
-            {order.estimatedPrepTime} min
+            {burstTime}
           </dd>
         </div>
         <div className="min-w-0">
@@ -104,7 +113,45 @@ export const OrderTicket = memo(function OrderTicket({
         ) : null}
       </dl>
 
-      {confirmingOutOfOrder && onConfirmOutOfOrder && onCancelOutOfOrder ? (
+      {isConfirmingCancel ? (
+        <div
+          role="group"
+          aria-label={`Confirm cancellation of order #${order.id}`}
+          className="mt-2.5 rounded border border-[var(--status-cancel-border)] bg-[var(--status-cancel-bg)] p-2.5 text-xs text-[var(--status-cancel-ink)]"
+        >
+          <p className="font-medium leading-snug">Cancel this order?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => onConfirmCancel?.(order.id)}
+              className="touch-target inline-flex flex-1 items-center justify-center rounded bg-[var(--status-cancel-ink)] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[var(--status-cancel-ink)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {pendingAction === 'cancel' ? (
+                <>
+                  <span
+                    className="inline-flex motion-safe:animate-spin"
+                    aria-hidden="true"
+                  >
+                    <Loader2 className="size-3.5" />
+                  </span>
+                  <span>Cancelling...</span>
+                </>
+              ) : (
+                <span>Yes, cancel</span>
+              )}
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onDismissCancel}
+              className="touch-target inline-flex flex-1 items-center justify-center rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Keep order
+            </button>
+          </div>
+        </div>
+      ) : confirmingOutOfOrder && onConfirmOutOfOrder && onCancelOutOfOrder ? (
         <div
           role="alert"
           className="mt-2.5 rounded border border-[var(--status-pending-border)] bg-[var(--status-pending-bg)] p-2.5 text-xs text-[var(--status-pending-ink)]"
@@ -132,20 +179,20 @@ export const OrderTicket = memo(function OrderTicket({
             </button>
           </div>
         </div>
-      ) : onStart || onComplete ? (
-        <div className="mt-2.5 flex items-center gap-2 border-t border-[var(--border-hairline)] pt-2.5">
+      ) : onStart || onComplete || onCancel ? (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-2.5">
           {onStart ? (
             <button
               type="button"
               disabled={isBusy}
               onClick={() => onStart(order.id)}
               aria-label={
-                isNextPriority
+                isNextInQueue
                   ? `Start Next Job #${order.id}`
                   : `Start Job #${order.id}`
               }
-              className={`touch-target inline-flex flex-1 items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                isNextPriority
+              className={`touch-target inline-flex flex-1 basis-28 items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                isNextInQueue
                   ? 'bg-[var(--accent-primary)] font-semibold text-white hover:bg-[var(--accent-primary-hover)]'
                   : 'border border-[var(--border-control)] bg-[var(--bg-panel)] text-[var(--ink-primary)] hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]'
               }`}
@@ -163,7 +210,7 @@ export const OrderTicket = memo(function OrderTicket({
               ) : (
                 <>
                   <Play className="size-3.5" aria-hidden="true" />
-                  <span>{isNextPriority ? 'Start Next Job' : 'Start Job'}</span>
+                  <span>{isNextInQueue ? 'Start Next Job' : 'Start Job'}</span>
                 </>
               )}
             </button>
@@ -175,7 +222,7 @@ export const OrderTicket = memo(function OrderTicket({
               disabled={isBusy}
               onClick={() => onComplete(order.id)}
               aria-label={`Complete job #${order.id}`}
-              className="touch-target inline-flex flex-1 items-center justify-center gap-1.5 rounded border border-[var(--status-completed-ink)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--status-completed-ink)] transition-colors hover:bg-[var(--status-completed-bg)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="touch-target inline-flex flex-1 basis-28 items-center justify-center gap-1.5 rounded border border-[var(--status-completed-ink)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--status-completed-ink)] transition-colors hover:bg-[var(--status-completed-bg)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {pendingAction === 'complete' ? (
                 <>
@@ -193,6 +240,19 @@ export const OrderTicket = memo(function OrderTicket({
                   <span>Complete</span>
                 </>
               )}
+            </button>
+          ) : null}
+
+          {onCancel ? (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => onCancel(order.id)}
+              aria-label={`Cancel order #${order.id}`}
+              className="touch-target inline-flex flex-1 basis-24 items-center justify-center gap-1.5 rounded border border-[var(--status-cancel-border)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--status-cancel-ink)] transition-colors hover:bg-[var(--status-cancel-bg)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Ban className="size-3.5" aria-hidden="true" />
+              <span>Cancel</span>
             </button>
           ) : null}
         </div>

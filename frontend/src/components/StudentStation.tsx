@@ -270,7 +270,7 @@ export function StudentStation() {
             className="touch-target inline-flex items-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
           >
             <HelpCircle className="size-3.5" aria-hidden="true" />
-            <span>How Queue Priority Works</span>
+            <span>How Queue Order Works</span>
             {showGuide ? (
               <ChevronUp className="size-3.5" aria-hidden="true" />
             ) : (
