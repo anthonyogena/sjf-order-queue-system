@@ -4,7 +4,8 @@ import { getApiErrorMessage } from '../api/orders'
 import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import { useOrdersByStatus, usePendingQueue } from '../hooks/useOrders'
 import type { Order } from '../types/order'
-import { formatMmSs, formatTimestamp } from '../utils/formatters'
+import { formatMmSs, formatPhp, formatTimestamp } from '../utils/formatters'
+import { fromApiCategory } from '../utils/pricing'
 import type { SubmittedTicketRecord } from '../utils/storage'
 import { CategoryBadge } from './CategoryBadge'
 import { ErrorBanner } from './ErrorBanner'
@@ -33,7 +34,10 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
   isMine: boolean
   showCompletedAt?: boolean
 }) {
-  const categories = extractOrderCategories(order.orderItems)
+  const mappedCategory = fromApiCategory(order.category)
+  const categories = mappedCategory
+    ? [mappedCategory]
+    : extractOrderCategories(order.orderItems)
   const singleCategory = categories.length === 1 ? categories[0] : null
   const leftAccent =
     !isMine && singleCategory
@@ -83,9 +87,15 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
         </div>
       ) : null}
 
-      <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-primary)] wrap-anywhere">
+      <p className="mt-1.5 text-xs font-medium leading-relaxed text-[var(--ink-primary)] wrap-anywhere">
         {order.orderItems.join(', ')}
       </p>
+
+      {order.specsSummary ? (
+        <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)] wrap-anywhere">
+          {order.specsSummary}
+        </p>
+      ) : null}
 
       <dl className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div>
@@ -111,6 +121,16 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
             </dd>
           </div>
         )}
+        {showCompletedAt && typeof order.price === 'number' ? (
+          <div className="col-span-2 flex items-baseline justify-between gap-2 border-t border-[var(--border-hairline)] pt-1.5">
+            <dt className="text-[11px] font-medium text-[var(--ink-muted)]">
+              Amount Due
+            </dt>
+            <dd className="font-mono text-xs font-bold tabular-nums text-[var(--brand-amber)]">
+              {formatPhp(order.price)}
+            </dd>
+          </div>
+        ) : null}
       </dl>
     </article>
   )
@@ -213,12 +233,29 @@ export function ReadOnlyLiveQueueTracker({
     null,
   )
 
+  const activePending = useMemo(
+    () =>
+      (pendingQuery.data ?? []).filter(
+        (o) => o.status !== 'PICKED_UP' && o.status !== 'CANCELLED',
+      ),
+    [pendingQuery.data],
+  )
+
+  const activeInProgress = useMemo(
+    () =>
+      (inProgressQuery.data ?? []).filter(
+        (o) => o.status !== 'PICKED_UP' && o.status !== 'CANCELLED',
+      ),
+    [inProgressQuery.data],
+  )
+
   const recentCompleted = useMemo(() => {
     const list = completedQuery.data
     if (!list || list.length === 0) {
       return []
     }
-    return [...list]
+    return list
+      .filter((o) => o.status === 'COMPLETED')
       .sort((a, b) => {
         const aTime = parseTimestamp(a.completedAt)
         const bTime = parseTimestamp(b.completedAt)
@@ -237,17 +274,19 @@ export function ReadOnlyLiveQueueTracker({
 
   const statusByTicketId = useMemo(() => {
     const map = new Map<number, string>()
-    pendingQuery.data?.forEach((o, idx) => {
+    activePending.forEach((o, idx) => {
       map.set(o.id, `Queued #${idx + 1}`)
     })
-    inProgressQuery.data?.forEach((o) => {
+    activeInProgress.forEach((o) => {
       map.set(o.id, 'In Progress')
     })
-    completedQuery.data?.forEach((o) => {
-      map.set(o.id, 'Ready for Pickup')
-    })
+    completedQuery.data
+      ?.filter((o) => o.status === 'COMPLETED')
+      .forEach((o) => {
+        map.set(o.id, 'Ready for Pickup')
+      })
     return map
-  }, [completedQuery.data, inProgressQuery.data, pendingQuery.data])
+  }, [activeInProgress, activePending, completedQuery.data])
 
   const firstError =
     pendingQuery.error ?? inProgressQuery.error ?? completedQuery.error ?? null
@@ -290,10 +329,6 @@ export function ReadOnlyLiveQueueTracker({
         >
           Live Lab Queue &amp; Pickup Board
         </h2>
-        <span className="text-xs text-[var(--ink-muted)]">
-          Pure SJF: shortest estimated duration runs first; ties break by
-          arrival time
-        </span>
       </div>
 
       {myTickets.length > 0 ? (
@@ -358,7 +393,7 @@ export function ReadOnlyLiveQueueTracker({
         <TrackerColumn
           title="In Progress on Machines"
           emptyMessage="No print, 3D printing, or CNC jobs are currently running."
-          orders={inProgressQuery.data}
+          orders={inProgressQuery.data ? activeInProgress : undefined}
           isPending={inProgressQuery.isPending}
           isError={inProgressQuery.isError}
           myTicketIds={myTicketIds}
@@ -370,7 +405,7 @@ export function ReadOnlyLiveQueueTracker({
         <TrackerColumn
           title="Queued Next"
           emptyMessage="Queue is clear. Submit a job above to receive a Ticket ID."
-          orders={pendingQuery.data}
+          orders={pendingQuery.data ? activePending : undefined}
           isPending={pendingQuery.isPending}
           isError={pendingQuery.isError}
           showRank

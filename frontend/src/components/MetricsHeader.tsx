@@ -78,7 +78,7 @@ export function MetricsHeader() {
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[var(--border-hairline)] pb-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)] sm:text-xl">
-              Lab Technician Dashboard
+              PrintForge Staff Console
             </h1>
             <ServiceStatusBadge />
           </div>

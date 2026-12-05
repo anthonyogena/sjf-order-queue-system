@@ -1,12 +1,15 @@
 import type {
   ApiErrorPayload,
+  CheckoutRequestPayload,
+  CheckoutResponse,
   CreateOrderRequest,
   Order,
   OrderStatus,
   QueueMetrics,
 } from '../types/order'
+import { getStaffToken, notifyStaffAuthExpired } from '../utils/auth'
 
-const API_BASE_URL = (
+export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api'
 ).replace(/\/+$/, '')
 
@@ -26,7 +29,7 @@ export class ApiError extends Error {
   }
 }
 
-async function parseErrorResponse(res: Response): Promise<ApiError> {
+export async function parseErrorResponse(res: Response): Promise<ApiError> {
   let payload: Partial<ApiErrorPayload> | undefined
 
   try {
@@ -60,6 +63,9 @@ export function getApiErrorMessage(error: unknown): string {
     if (error.status === 400) {
       return cleanValidationMessage(error.message)
     }
+    if (error.status === 401) {
+      return 'Staff authentication required or expired. Please sign in again.'
+    }
     if (error.status === 404) {
       return 'That job ticket could not be found. Refresh the queue to see active jobs.'
     }
@@ -74,10 +80,28 @@ export function getApiErrorMessage(error: unknown): string {
   return 'Unable to reach the lab queue service. Check that the backend is running and try again.'
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers)
-  if (init?.body && !headers.has('Content-Type')) {
+interface RequestOptions extends RequestInit {
+  requireAuth?: boolean
+}
+
+async function request<T>(
+  path: string,
+  options?: RequestOptions,
+): Promise<T> {
+  const { requireAuth = false, ...init } = options ?? {}
+  const headers = new Headers(init.headers)
+  if (
+    init.body &&
+    !(init.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
     headers.set('Content-Type', 'application/json')
+  }
+  if (requireAuth) {
+    const token = getStaffToken()
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
   }
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -86,6 +110,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
 
   if (!res.ok) {
+    if (res.status === 401 && requireAuth) {
+      notifyStaffAuthExpired()
+    }
     throw await parseErrorResponse(res)
   }
 
@@ -99,6 +126,22 @@ export function createOrder(payload: CreateOrderRequest): Promise<Order> {
   })
 }
 
+export function checkoutOrders(
+  payload: CheckoutRequestPayload,
+  files: File[],
+): Promise<CheckoutResponse> {
+  const formData = new FormData()
+  formData.append('payload', JSON.stringify(payload))
+  for (const file of files) {
+    formData.append('files', file, file.name)
+  }
+
+  return request<CheckoutResponse>('/orders/checkout', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
 export function listOrders(status?: OrderStatus): Promise<Order[]> {
   const query = status ? `?status=${encodeURIComponent(status)}` : ''
   return request<Order[]>(`/orders${query}`)
@@ -109,15 +152,24 @@ export function getOrderQueue(): Promise<Order[]> {
 }
 
 export function cancelOrder(id: number): Promise<Order> {
-  return request<Order>(`/orders/${id}/cancel`, { method: 'PATCH' })
+  return request<Order>(`/orders/${id}/cancel`, {
+    method: 'PATCH',
+    requireAuth: true,
+  })
 }
 
 export function startOrder(id: number): Promise<Order> {
-  return request<Order>(`/orders/${id}/start`, { method: 'PATCH' })
+  return request<Order>(`/orders/${id}/start`, {
+    method: 'PATCH',
+    requireAuth: true,
+  })
 }
 
 export function completeOrder(id: number): Promise<Order> {
-  return request<Order>(`/orders/${id}/complete`, { method: 'PATCH' })
+  return request<Order>(`/orders/${id}/complete`, {
+    method: 'PATCH',
+    requireAuth: true,
+  })
 }
 
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {

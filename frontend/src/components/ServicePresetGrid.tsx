@@ -1,21 +1,19 @@
-import { AlertCircle, Minus, Plus } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   CATEGORY_FILTERS,
   CATEGORY_THEME,
   LAB_PRESETS,
-  MAX_BATCH_BURST_MINUTES,
   type CategoryFilter,
   type ServicePreset,
 } from '../data/labPresets'
+import { formatPhp } from '../utils/formatters'
 import { CategoryBadge } from './CategoryBadge'
 
 interface ServicePresetGridProps {
   activeCategory: CategoryFilter
   onCategoryChange: (category: CategoryFilter) => void
-  quantitiesById: Record<string, number>
-  totalDurationMinutes: number
-  onAdjustPreset: (preset: ServicePreset, delta: number) => void
+  onConfigurePreset: (preset: ServicePreset) => void
 }
 
 function toTabSlug(category: CategoryFilter): string {
@@ -25,9 +23,7 @@ function toTabSlug(category: CategoryFilter): string {
 export function ServicePresetGrid({
   activeCategory,
   onCategoryChange,
-  quantitiesById,
-  totalDurationMinutes,
-  onAdjustPreset,
+  onConfigurePreset,
 }: ServicePresetGridProps) {
   const baseId = useId()
   const panelId = `${baseId}-preset-panel`
@@ -35,7 +31,6 @@ export function ServicePresetGrid({
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const [scrollEdges, setScrollEdges] = useState({ left: false, right: false })
-  const [liveAnnouncement, setLiveAnnouncement] = useState('')
 
   const visiblePresets = useMemo(
     () =>
@@ -99,26 +94,6 @@ export function ServicePresetGrid({
     [handleTabSelect],
   )
 
-  const remainingMinutes = Math.max(
-    0,
-    MAX_BATCH_BURST_MINUTES - totalDurationMinutes,
-  )
-  const blockedPresetsCount = visiblePresets.filter(
-    (p) => p.burstMinutes > remainingMinutes,
-  ).length
-
-  const handleStep = useCallback(
-    (preset: ServicePreset, delta: number, currentQty: number) => {
-      const nextQty = Math.max(0, currentQty + delta)
-      const nextTotal = totalDurationMinutes + delta * preset.burstMinutes
-      onAdjustPreset(preset, delta)
-      setLiveAnnouncement(
-        `${preset.name} quantity set to ${nextQty}. Total estimated duration ${Math.max(0, nextTotal)} minutes.`,
-      )
-    },
-    [onAdjustPreset, totalDurationMinutes],
-  )
-
   const activeTabId = `${baseId}-tab-${toTabSlug(activeCategory)}`
 
   return (
@@ -131,10 +106,11 @@ export function ServicePresetGrid({
           id="preset-catalog-heading"
           className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
         >
-          Standard Lab Presets
+          PrintForge Fabrication &amp; Print Services
         </h2>
         <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
-          {remainingMinutes} min remaining ({MAX_BATCH_BURST_MINUTES} min cap)
+          {visiblePresets.length}{' '}
+          {visiblePresets.length === 1 ? 'service' : 'services'}
         </span>
       </div>
 
@@ -190,27 +166,6 @@ export function ServicePresetGrid({
       </div>
 
       <div className="flex flex-col gap-2.5 p-3">
-        {blockedPresetsCount > 0 ? (
-          <div
-            role="status"
-            className="flex items-start gap-2 rounded-md border border-[var(--status-pending-border)] bg-[var(--status-pending-bg)] px-3 py-2 text-xs text-[var(--status-pending-ink)]"
-          >
-            <AlertCircle
-              className="mt-0.5 size-3.5 shrink-0"
-              aria-hidden="true"
-            />
-            <span>
-              {remainingMinutes === 0
-                ? `Batch reached the ${MAX_BATCH_BURST_MINUTES}-minute limit. Remove an item or clear the batch to add more.`
-                : `Only ${remainingMinutes} min remaining in the ${MAX_BATCH_BURST_MINUTES}-minute batch cap; longer presets are locked.`}
-            </span>
-          </div>
-        ) : null}
-
-        <div aria-live="polite" className="visually-hidden">
-          {liveAnnouncement}
-        </div>
-
         <div
           id={panelId}
           role="tabpanel"
@@ -219,19 +174,12 @@ export function ServicePresetGrid({
           className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3"
         >
           {visiblePresets.map((preset) => {
-            const quantity = quantitiesById[preset.id] ?? 0
-            const canAddMore = preset.burstMinutes <= remainingMinutes
-            const qtyValueId = `${baseId}-qty-${preset.id}`
             const theme = CATEGORY_THEME[preset.category]
 
             return (
               <article
                 key={preset.id}
-                className={`flex min-w-0 flex-col justify-between gap-2 rounded-md border p-3 transition-colors ${
-                  quantity > 0
-                    ? theme.activeCardClass
-                    : `border-[var(--border-hairline)] bg-[var(--bg-panel)] ${theme.leftAccentClass}`
-                }`}
+                className={`flex min-w-0 flex-col justify-between gap-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3 transition-colors hover:border-[var(--border-control)] ${theme.leftAccentClass}`}
               >
                 <div className="flex flex-col gap-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -250,37 +198,28 @@ export function ServicePresetGrid({
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
-                  <span className="text-xs font-medium text-[var(--ink-muted)]">
-                    Quantity
-                  </span>
-                  <div className="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={quantity === 0}
-                      onClick={() => handleStep(preset, -1, quantity)}
-                      aria-label={`Remove one ${preset.name}`}
-                      className="touch-target inline-flex min-w-11 items-center justify-center rounded border border-[var(--border-control)] bg-[var(--bg-panel)] text-[var(--ink-primary)] transition-colors hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:fine)_and_(min-width:768px)]:min-w-8 [@media(pointer:fine)_and_(min-width:768px)]:min-h-8"
-                    >
-                      <Minus className="size-3.5" aria-hidden="true" />
-                    </button>
-                    <span
-                      id={qtyValueId}
-                      className="min-w-6 text-center font-mono text-sm font-semibold tabular-nums text-[var(--ink-primary)]"
-                    >
-                      {quantity}
+                <div className="flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+                      {preset.rateLabel}
                     </span>
-                    <button
-                      type="button"
-                      disabled={!canAddMore}
-                      onClick={() => handleStep(preset, 1, quantity)}
-                      aria-label={`Add one ${preset.name}`}
-                      aria-describedby={qtyValueId}
-                      className="touch-target inline-flex min-w-11 items-center justify-center rounded border border-[var(--border-control)] bg-[var(--bg-panel)] text-[var(--ink-primary)] transition-colors hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:fine)_and_(min-width:768px)]:min-w-8 [@media(pointer:fine)_and_(min-width:768px)]:min-h-8"
-                    >
-                      <Plus className="size-3.5" aria-hidden="true" />
-                    </button>
+                    <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-[var(--ink-primary)]">
+                      from {formatPhp(preset.basePricePhp)}
+                    </span>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onConfigurePreset(preset)}
+                    aria-label={`Configure & Add ${preset.name}`}
+                    className="touch-target inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+                  >
+                    <SlidersHorizontal
+                      className="size-3.5 shrink-0 text-[var(--mark-gold)]"
+                      aria-hidden="true"
+                    />
+                    <span>Configure &amp; Add</span>
+                  </button>
                 </div>
               </article>
             )

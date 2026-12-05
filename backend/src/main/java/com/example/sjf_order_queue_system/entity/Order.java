@@ -1,9 +1,12 @@
 package com.example.sjf_order_queue_system.entity;
 
+import com.example.sjf_order_queue_system.entity.enums.JobCategory;
 import com.example.sjf_order_queue_system.entity.enums.OrderStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,5 +48,38 @@ public class Order {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
+    @Column(name = "started_by")
+    private String startedBy;
+
+    @Column(name = "completed_by")
+    private String completedBy;
+
+    @Column(name = "cancelled_by")
+    private String cancelledBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category", length = 32)
+    private JobCategory category;
+
+    @Column(name = "specs_summary", length = 500)
+    private String specsSummary;
+
+    @Column(name = "price", precision = 10, scale = 2)
+    private BigDecimal price;
+
+    @Column(name = "batch_code", length = 64)
+    private String batchCode;
+
+    @Column(name = "original_file_name", length = 255)
+    private String originalFileName;
+
+    @Column(name = "stored_file_path", length = 512)
+    private String storedFilePath;
+
+    @Column(name = "picked_up_at")
+    private Instant pickedUpAt;
+
+    @Column(name = "picked_up_by")
+    private String pickedUpBy;
 
 }

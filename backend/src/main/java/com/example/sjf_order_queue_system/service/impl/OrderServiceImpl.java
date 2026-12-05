@@ -1,5 +1,10 @@
 package com.example.sjf_order_queue_system.service.impl;
 
+import com.example.sjf_order_queue_system.dto.CheckoutItemRequest;
+import com.example.sjf_order_queue_system.dto.CheckoutRequest;
+import com.example.sjf_order_queue_system.dto.CheckoutResponse;
+import com.example.sjf_order_queue_system.dto.CheckoutTicketResponse;
+import com.example.sjf_order_queue_system.dto.OrderFileDownload;
 import com.example.sjf_order_queue_system.dto.OrderRequest;
 import com.example.sjf_order_queue_system.dto.OrderResponse;
 import com.example.sjf_order_queue_system.dto.QueueMetricsResponse;
@@ -7,17 +12,25 @@ import com.example.sjf_order_queue_system.entity.Order;
 import com.example.sjf_order_queue_system.entity.enums.OrderStatus;
 import com.example.sjf_order_queue_system.mapper.OrderMapper;
 import com.example.sjf_order_queue_system.repository.OrderRepository;
+import com.example.sjf_order_queue_system.service.FileStorageService;
 import com.example.sjf_order_queue_system.service.OrderService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +43,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
+    private final FileStorageService fileStorageService;
     private final Clock clock;
 
     @Override
@@ -39,6 +53,109 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderMapper.mapToOrder(request, now);
         Order savedOrder = orderRepository.save(order);
         return buildOrderResponse(savedOrder, now);
+    }
+
+    @Override
+    @Transactional
+    public CheckoutResponse checkout(CheckoutRequest request, List<MultipartFile> files) {
+        if (request == null || request.items() == null || request.items().isEmpty()) {
+            throw new IllegalArgumentException("At least one job item is required for checkout.");
+        }
+
+        String rawCustomer = request.customerName();
+        String customerName = (rawCustomer == null || rawCustomer.trim().isEmpty())
+                ? "Station Guest"
+                : rawCustomer.trim();
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Order> pendingToSave = new ArrayList<>();
+
+        for (CheckoutItemRequest item : request.items()) {
+            String originalFileName = null;
+            String storedFileName = null;
+            if (item.fileIndex() != null) {
+                int idx = item.fileIndex();
+                if (files == null || idx < 0 || idx >= files.size()) {
+                    throw new IllegalArgumentException("Missing uploaded file for item: " + item.title());
+                }
+                FileStorageService.StoredFile stored = fileStorageService.store(files.get(idx));
+                originalFileName = stored.originalFileName();
+                storedFileName = stored.storedFileName();
+            }
+
+            BigDecimal normalizedPrice = item.price().setScale(2, RoundingMode.HALF_UP);
+            String label = item.title().trim() + " (" + item.category().getDisplayName() + ")";
+
+            Order order = Order.builder()
+                    .customerName(customerName)
+                    .orderItems(List.of(label))
+                    .estimatedPrepTime(item.estimatedPrepTime())
+                    .status(OrderStatus.PENDING)
+                    .createdAt(now)
+                    .category(item.category())
+                    .specsSummary(item.specsSummary().trim())
+                    .price(normalizedPrice)
+                    .originalFileName(originalFileName)
+                    .storedFilePath(storedFileName)
+                    .build();
+            pendingToSave.add(order);
+        }
+
+        List<Order> savedOrders = orderRepository.saveAll(pendingToSave);
+        long batchSeed = savedOrders.get(0).getId() != null ? savedOrders.get(0).getId() : 1L;
+        String batchCode = "BATCH-" + (100L + batchSeed);
+        for (Order saved : savedOrders) {
+            saved.setBatchCode(batchCode);
+        }
+        savedOrders = orderRepository.saveAll(savedOrders);
+
+        List<Order> activePending = orderRepository.findByStatus(OrderStatus.PENDING);
+        List<OrderResponse> sortedQueue = (activePending.isEmpty() ? savedOrders : activePending).stream()
+                .map(order -> buildOrderResponse(order, now))
+                .sorted(PURE_SJF_ORDER)
+                .toList();
+
+        Map<Long, Integer> positionById = new HashMap<>();
+        for (int i = 0; i < sortedQueue.size(); i++) {
+            positionById.put(sortedQueue.get(i).id(), i + 1);
+        }
+
+        List<CheckoutTicketResponse> tickets = new ArrayList<>();
+        BigDecimal totalPrice = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        int totalEstimatedMinutes = 0;
+
+        for (Order saved : savedOrders) {
+            OrderResponse response = buildOrderResponse(saved, now);
+            int position = positionById.getOrDefault(response.id(), 1);
+            tickets.add(new CheckoutTicketResponse(response, position));
+            if (saved.getPrice() != null) {
+                totalPrice = totalPrice.add(saved.getPrice());
+            }
+            totalEstimatedMinutes += saved.getEstimatedPrepTime();
+        }
+
+        return new CheckoutResponse(
+                batchCode,
+                customerName,
+                totalPrice,
+                totalEstimatedMinutes,
+                tickets
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderFileDownload getOrderFile(Long id) {
+        Order order = findOrderOrThrow(id);
+        if (order.getStoredFilePath() == null || order.getStoredFilePath().isBlank()) {
+            throw new EntityNotFoundException("No file attached to order with id: " + id);
+        }
+        Resource resource = fileStorageService.loadAsResource(order.getStoredFilePath());
+        String contentType = fileStorageService.detectContentType(order.getStoredFilePath());
+        String downloadName = (order.getOriginalFileName() != null && !order.getOriginalFileName().isBlank())
+                ? order.getOriginalFileName()
+                : "order-" + id + "-file";
+        return new OrderFileDownload(downloadName, resource, contentType);
     }
 
     @Override
@@ -63,6 +180,12 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderResponse startOrder(Long id) {
+        return startOrder(id, null);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse startOrder(Long id, String staffId) {
         Order order = findOrderOrThrow(id);
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new IllegalStateException("Only PENDING orders can be started.");
@@ -70,37 +193,61 @@ public class OrderServiceImpl implements OrderService {
         LocalDateTime now = LocalDateTime.now(clock);
         order.setStatus(OrderStatus.IN_PROGRESS);
         order.setStartedAt(now);
+        if (staffId != null && !staffId.isBlank()) {
+            order.setStartedBy(staffId.trim());
+        }
         return buildOrderResponse(orderRepository.save(order), now);
     }
 
     @Override
     @Transactional
     public OrderResponse completeOrder(Long id) {
+        return completeOrder(id, null);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse completeOrder(Long id, String staffId) {
         Order order = findOrderOrThrow(id);
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new IllegalStateException("Cancelled orders cannot be completed.");
         }
-        if (order.getStatus() == OrderStatus.COMPLETED) {
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.PICKED_UP) {
             throw new IllegalStateException("Order is already completed.");
         }
         LocalDateTime now = LocalDateTime.now(clock);
         if (order.getStartedAt() == null) {
             order.setStartedAt(now);
+            if (staffId != null && !staffId.isBlank()) {
+                order.setStartedBy(staffId.trim());
+            }
         }
         order.setStatus(OrderStatus.COMPLETED);
         order.setCompletedAt(now);
+        if (staffId != null && !staffId.isBlank()) {
+            order.setCompletedBy(staffId.trim());
+        }
         return buildOrderResponse(orderRepository.save(order), now);
     }
 
     @Override
     @Transactional
     public OrderResponse cancelOrder(Long id) {
+        return cancelOrder(id, null);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse cancelOrder(Long id, String staffId) {
         Order order = findOrderOrThrow(id);
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new IllegalStateException("Only PENDING orders can be cancelled.");
         }
         LocalDateTime now = LocalDateTime.now(clock);
         order.setStatus(OrderStatus.CANCELLED);
+        if (staffId != null && !staffId.isBlank()) {
+            order.setCancelledBy(staffId.trim());
+        }
         return buildOrderResponse(orderRepository.save(order), now);
     }
 
