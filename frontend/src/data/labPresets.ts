@@ -158,9 +158,9 @@ export const LAB_PRESETS: readonly ServicePreset[] = [
   ),
   buildPreset(
     'photo-print-batch',
-    'Photo Print Batch (4×6)',
-    '₱15 (4×6) · ₱25 (5×7) · ₱45 (A4)',
-    'Glossy or matte archival inkjet photo proof batch.',
+    'Photo & ID Print Batch',
+    'ID Packs ₱20–₱30 · 4×6 ₱15 · A4 ₱45',
+    '1×1, 2×2, Passport ID packages or glossy/matte photo prints.',
     {
       category: 'Photo Batch',
       photoSize: '4x6',

@@ -12,7 +12,7 @@ export function resolveRoute(pathname: string): AppRoute {
 }
 
 export const ROUTE_TITLES: Record<AppRoute, string> = {
-  '/': 'PrintForge — Self-Service Kiosk',
+  '/': 'PrintForge — Print & Fabrication Order Desk',
   '/how-it-works': 'How Queue Order Works | PrintForge',
   '/staff': 'Staff Console | PrintForge',
 }

@@ -1,10 +1,17 @@
 import { CheckCircle2, X } from 'lucide-react'
 import { useEffect, useId } from 'react'
-import type { CheckoutResponse } from '../types/order'
+import type { CheckoutResponse, Order } from '../types/order'
 import { formatPhp } from '../utils/formatters'
 import { fromApiCategory } from '../utils/pricing'
 import { CategoryBadge } from './CategoryBadge'
 import { PrintForgeBrand } from './PrintForgeBrand'
+
+function isPendingQuoteOrder(order: Order): boolean {
+  return (
+    Boolean(order.specsSummary?.startsWith('Custom Request ·')) &&
+    Number(order.price ?? 0) === 0
+  )
+}
 
 interface ClaimStubModalProps {
   receipt: CheckoutResponse
@@ -98,6 +105,7 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
             >
               {receipt.tickets.map(({ order, queuePosition }) => {
                 const category = fromApiCategory(order.category)
+                const pendingQuote = isPendingQuoteOrder(order)
                 return (
                   <li
                     key={order.id}
@@ -132,12 +140,25 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
                     </div>
 
                     <div className="shrink-0 text-right font-mono tabular-nums">
-                      <p className="font-semibold text-[var(--ink-primary)]">
-                        {order.estimatedPrepTime} min
-                      </p>
-                      <p className="font-bold text-[var(--brand-amber)]">
-                        {formatPhp(order.price)}
-                      </p>
+                      {pendingQuote ? (
+                        <>
+                          <p className="font-semibold text-amber-900">
+                            Staff Review
+                          </p>
+                          <p className="font-bold text-[var(--brand-amber)]">
+                            ₱ TBD
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-semibold text-[var(--ink-primary)]">
+                            {order.estimatedPrepTime} min
+                          </p>
+                          <p className="font-bold text-[var(--brand-amber)]">
+                            {formatPhp(order.price)}
+                          </p>
+                        </>
+                      )}
                     </div>
                   </li>
                 )

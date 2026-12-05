@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   calculateJobEstimate,
   detectCategoryFromFilename,
+  formatCustomSpecsSummary,
   isAcceptedFileExtension,
 } from './pricing'
 
@@ -31,7 +32,40 @@ describe('calculateJobEstimate', () => {
     expect(colorDuplex.pricePhp).toBe(160)
   })
 
-  it('computes Photo Batch burst time and PHP price across 4x6, 5x7, and A4', () => {
+  it('computes Photo Batch burst time and PHP price across ID packages and standard sizes', () => {
+    const id1x1 = calculateJobEstimate({
+      category: 'Photo Batch',
+      photoSize: '1x1_ID',
+      quantity: 1,
+      finish: 'GLOSSY',
+    })
+    expect(id1x1.burstMinutes).toBe(1)
+    expect(id1x1.pricePhp).toBe(20)
+    expect(id1x1.specsSummary).toContain('1x1 ID Package (8 pcs)')
+
+    const id2x2 = calculateJobEstimate(
+      {
+        category: 'Photo Batch',
+        photoSize: '2x2_ID',
+        quantity: 2,
+        finish: 'MATTE',
+      },
+      'White background',
+    )
+    expect(id2x2.burstMinutes).toBe(2)
+    expect(id2x2.pricePhp).toBe(50)
+    expect(id2x2.specsSummary).toContain('2x2 ID Package (4 pcs)')
+    expect(id2x2.specsSummary).toContain('Note: White background')
+
+    const passport = calculateJobEstimate({
+      category: 'Photo Batch',
+      photoSize: 'PASSPORT',
+      quantity: 1,
+      finish: 'GLOSSY',
+    })
+    expect(passport.pricePhp).toBe(30)
+    expect(passport.specsSummary).toContain('Passport Size (4 pcs)')
+
     const batch4x6 = calculateJobEstimate({
       category: 'Photo Batch',
       photoSize: '4x6',
@@ -99,7 +133,15 @@ describe('file extension category detection', () => {
     expect(detectCategoryFromFilename('enclosure.3mf')).toBe('3D Print')
     expect(detectCategoryFromFilename('plate.dxf')).toBe('CNC Milling')
     expect(detectCategoryFromFilename('toolpath.gcode')).toBe('CNC Milling')
+    expect(detectCategoryFromFilename('panel.svg')).toBe('CNC Milling')
     expect(isAcceptedFileExtension('toolpath.gcode')).toBe(true)
+    expect(isAcceptedFileExtension('panel.svg')).toBe(true)
+    expect(isAcceptedFileExtension('cad_bundle.zip')).toBe(true)
+    expect(isAcceptedFileExtension('assembly.step')).toBe(true)
+    expect(isAcceptedFileExtension('mesh.obj')).toBe(true)
     expect(isAcceptedFileExtension('malware.exe')).toBe(false)
+    expect(formatCustomSpecsSummary('200x150mm matte black acrylic')).toBe(
+      'Custom Request · 200x150mm matte black acrylic',
+    )
   })
 })

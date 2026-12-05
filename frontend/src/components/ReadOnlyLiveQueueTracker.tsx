@@ -69,8 +69,8 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
             </span>
           ) : null}
           {isMine ? (
-            <span className="rounded bg-[var(--accent-primary)] px-1.5 py-0.5 text-[11px] font-semibold text-white">
-              Your Ticket
+            <span className="rounded-full border border-[var(--brand-amber)] bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+              Your Order
             </span>
           ) : null}
         </div>
@@ -162,7 +162,7 @@ function TrackerColumn({
   Icon: typeof Clock
 }) {
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
+    <div className="flex min-h-[340px] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
       <div
         className={`flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2.5 ${headerClass}`}
       >
@@ -179,7 +179,7 @@ function TrackerColumn({
         </span>
       </div>
 
-      <div className="flex-1 bg-[var(--bg-well)] p-3.5">
+      <div className="flex flex-1 flex-col bg-[var(--bg-well)] p-3.5">
         {isPending ? (
           <div role="status" aria-busy="true" className="space-y-2.5">
             <span className="visually-hidden">Loading {title}</span>
@@ -208,11 +208,11 @@ function TrackerColumn({
             ))}
           </ol>
         ) : !isError ? (
-          <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+          <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
             {emptyMessage}
           </div>
         ) : (
-          <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+          <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
             Waiting for connection to restore.
           </div>
         )}
@@ -327,7 +327,7 @@ export function ReadOnlyLiveQueueTracker({
           id="live-queue-tracker-heading"
           className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
         >
-          Live Lab Queue &amp; Pickup Board
+          Live Order Queue
         </h2>
       </div>
 
@@ -338,7 +338,7 @@ export function ReadOnlyLiveQueueTracker({
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="font-semibold text-[var(--ink-primary)]">
-              Your Tickets:
+              Your Orders:
             </span>
             <ul role="list" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
               {myTickets.map((ticket) => {

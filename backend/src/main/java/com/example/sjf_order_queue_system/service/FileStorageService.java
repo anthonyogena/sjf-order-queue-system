@@ -24,7 +24,7 @@ public class FileStorageService {
     public record StoredFile(String originalFileName, String storedFileName) {}
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            ".pdf", ".docx", ".png", ".jpg", ".jpeg", ".stl", ".3mf", ".obj", ".gcode", ".dxf", ".step"
+            ".pdf", ".docx", ".png", ".jpg", ".jpeg", ".stl", ".3mf", ".obj", ".gcode", ".dxf", ".step", ".svg", ".zip"
     );
 
     private final Path uploadRoot;

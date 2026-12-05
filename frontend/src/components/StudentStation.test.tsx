@@ -24,15 +24,41 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('StudentStation smart configurator, cart, claim stub, and queue board', () => {
-  it('replaces inline steppers with Configure & Add, allows cart editing, submits multipart checkout, and displays claim stub + Ready for Pickup PHP price', async () => {
+describe('StudentStation (Print & Fabrication Order Desk)', () => {
+  it('renders inline Custom File card, supports notes + cart editing, submits multipart checkout, and highlights Your Order', async () => {
     const user = userEvent.setup()
+
+    let queuedOrders: ReturnType<typeof makeOrder>[] = []
 
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async (input) => {
         const url = String(input)
         if (url.endsWith('/orders/checkout')) {
+          const ticket12 = makeOrder({
+            id: 12,
+            customerName: 'Station Guest',
+            orderItems: ['notes.pdf (Document Print)'],
+            estimatedPrepTime: 1,
+            category: 'DOCUMENT_PRINT',
+            specsSummary:
+              '10 pages × 1 copy · B&W · A4 · Single-sided · Note: Staple top-left',
+            price: 30,
+            batchCode: 'BATCH-105',
+            originalFileName: 'notes.pdf',
+            hasFile: true,
+          })
+          const ticket13 = makeOrder({
+            id: 13,
+            customerName: 'Station Guest',
+            orderItems: ['bracket.stl (3D Print)'],
+            estimatedPrepTime: 34,
+            category: 'THREE_D_PRINT',
+            specsSummary: 'PLA · 45g · Standard 0.20mm',
+            price: 410,
+            batchCode: 'BATCH-105',
+          })
+          queuedOrders = [ticket12, ticket13]
           return {
             ok: true,
             status: 201,
@@ -40,39 +66,21 @@ describe('StudentStation smart configurator, cart, claim stub, and queue board',
             json: async () => ({
               batchCode: 'BATCH-105',
               customerName: 'Station Guest',
-              totalPrice: 400,
+              totalPrice: 440,
               totalEstimatedMinutes: 35,
               tickets: [
-                {
-                  queuePosition: 1,
-                  order: makeOrder({
-                    id: 12,
-                    customerName: 'Station Guest',
-                    orderItems: ['notes.pdf (Document Print)'],
-                    estimatedPrepTime: 1,
-                    category: 'DOCUMENT_PRINT',
-                    specsSummary: '10 pages × 1 copy · B&W · A4 · Single-sided',
-                    price: 30,
-                    batchCode: 'BATCH-105',
-                    originalFileName: 'notes.pdf',
-                    hasFile: true,
-                  }),
-                },
-                {
-                  queuePosition: 2,
-                  order: makeOrder({
-                    id: 13,
-                    customerName: 'Station Guest',
-                    orderItems: ['bracket.stl (3D Print)'],
-                    estimatedPrepTime: 34,
-                    category: 'THREE_D_PRINT',
-                    specsSummary: 'PLA · 40g · Standard 0.20mm',
-                    price: 370,
-                    batchCode: 'BATCH-105',
-                  }),
-                },
+                { queuePosition: 1, order: ticket12 },
+                { queuePosition: 2, order: ticket13 },
               ],
             }),
+          } as Response
+        }
+        if (url.endsWith('/orders/queue')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => queuedOrders,
           } as Response
         }
         if (url.includes('status=COMPLETED')) {
@@ -111,7 +119,11 @@ describe('StudentStation smart configurator, cart, claim stub, and queue board',
 
     renderStudentStation()
 
-    // No inline - 0 + quantity steppers or 240 min cap labels
+    expect(
+      screen.getByRole('heading', { name: /Print & Fabrication Order Desk/i }),
+    ).toBeInTheDocument()
+    // No separate bottom Custom Job Builder or inline steppers
+    expect(screen.queryByText(/Custom File or Machine Job Builder/i)).toBeNull()
     expect(screen.queryByRole('button', { name: /Remove one/i })).toBeNull()
     expect(screen.queryByText(/240 min cap/i)).toBeNull()
 
@@ -130,7 +142,7 @@ describe('StudentStation smart configurator, cart, claim stub, and queue board',
       within(dialog).getByRole('button', { name: /Add to Checkout/i }),
     )
 
-    // Re-open cart item to edit specs
+    // Re-open cart item to edit specs + add Special Instructions
     await user.click(
       screen.getByRole('button', {
         name: /Edit Standard Lab Sheet \(1–5 pages\)/i,
@@ -139,26 +151,65 @@ describe('StudentStation smart configurator, cart, claim stub, and queue board',
     const editDialog = screen.getByRole('dialog')
     await user.clear(within(editDialog).getByLabelText(/Pages/i))
     await user.type(within(editDialog).getByLabelText(/Pages/i), '10')
+    await user.type(
+      within(editDialog).getByLabelText(/Special Instructions/i),
+      'Staple top-left',
+    )
     await user.click(
       within(editDialog).getByRole('button', { name: /Update Item/i }),
     )
 
     expect(screen.getAllByText('₱30.00').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/Note: Staple top-left/i)).toBeInTheDocument()
 
-    // Upload a local .stl file via Custom File / Machine Job Builder
+    // Open 6th card: Custom Fabrication / Special Request inside the service grid
+    await user.click(
+      screen.getByRole('button', {
+        name: /Request Custom Job/i,
+      }),
+    )
+    const customDialog = screen.getByRole('dialog')
+    expect(
+      within(customDialog).queryByLabelText(/Est\. Machine Duration/i),
+    ).toBeNull()
+    expect(
+      within(customDialog).queryByLabelText(/Estimated \/ Quoted Price/i),
+    ).toBeNull()
+    expect(
+      within(customDialog).getByText(/Quote & Duration Pending Staff Review/i),
+    ).toBeInTheDocument()
+
+    await user.type(
+      within(customDialog).getByLabelText(/Job \/ Project Title/i),
+      'Custom Drone Frame',
+    )
+    await user.type(
+      within(customDialog).getByLabelText(
+        /Custom Specifications, Dimensions & Finishing/i,
+      ),
+      '200x150mm matte black acrylic',
+    )
     const stlFile = new File(['solid'], 'bracket.stl', {
       type: 'application/octet-stream',
     })
-    await user.upload(screen.getByLabelText(/Select local job file/i), stlFile)
-
-    const stlDialog = screen.getByRole('dialog')
-    expect(within(stlDialog).getByText('bracket.stl')).toBeInTheDocument()
-    expect(
-      within(stlDialog).getByLabelText(/Filament Material/i),
-    ).toBeInTheDocument()
-    await user.click(
-      within(stlDialog).getByRole('button', { name: /Add to Checkout/i }),
+    await user.upload(
+      within(customDialog).getByLabelText(/Upload job file/i),
+      stlFile,
     )
+    await user.click(
+      within(customDialog).getByRole('button', { name: /Add to Checkout/i }),
+    )
+
+    // Cart shows pending staff review badge and "+ TBD" alongside standard line items
+    const cartList = screen.getByRole('list', { name: /Checkout cart items/i })
+    expect(
+      within(cartList).getByText(/Quote & Duration Pending Staff Review/i),
+    ).toBeInTheDocument()
+    expect(
+      within(cartList).getByText(/₱ TBD — Quoted by lab staff before production/i),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('1 min + TBD').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('₱30.00 + TBD').length).toBeGreaterThanOrEqual(1)
 
     // Submit checkout
     await user.click(
@@ -175,7 +226,7 @@ describe('StudentStation smart configurator, cart, claim stub, and queue board',
       expect(init?.body).toBeInstanceOf(FormData)
     })
 
-    // Digital Claim Stub modal appears with batchCode, tickets, SJF positions, and total PHP
+    // Digital Claim Stub modal appears
     const stubDialog = await screen.findByRole('dialog')
     expect(
       within(stubDialog).getByText(/Digital Claim Stub Issued/i),
@@ -183,9 +234,13 @@ describe('StudentStation smart configurator, cart, claim stub, and queue board',
     expect(
       within(stubDialog).getAllByText('BATCH-105').length,
     ).toBeGreaterThanOrEqual(1)
-    expect(within(stubDialog).getByText('Ticket #12')).toBeInTheDocument()
-    expect(within(stubDialog).getByText('Ticket #13')).toBeInTheDocument()
-    expect(within(stubDialog).getByText('#1 Next')).toBeInTheDocument()
-    expect(within(stubDialog).getByText('₱400.00')).toBeInTheDocument()
+    expect(within(stubDialog).getByText('₱440.00')).toBeInTheDocument()
+
+    await user.click(within(stubDialog).getByRole('button', { name: /Done/i }))
+
+    // Submitted tickets are highlighted with the subtle "Your Order" badge on the live board
+    expect(
+      (await screen.findAllByText('Your Order')).length,
+    ).toBeGreaterThanOrEqual(1)
   })
 })

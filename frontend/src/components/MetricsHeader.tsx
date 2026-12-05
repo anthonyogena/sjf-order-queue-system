@@ -132,7 +132,7 @@ export function MetricsHeader({
                   e.preventDefault()
                   onNavigateKiosk()
                 }}
-                aria-label="PrintForge Kiosk Home"
+                aria-label="PrintForge Order Desk Home"
                 className="inline-flex items-center rounded py-0.5 no-underline hover:opacity-90"
               >
                 <PrintForgeBrand variant="lockup" size="sm" />
@@ -168,7 +168,7 @@ export function MetricsHeader({
                 className="touch-target inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
               >
                 <Plus className="size-3.5 text-[var(--mark-gold)]" aria-hidden="true" />
-                <span>+ Walk-In Job</span>
+                <span>Walk-In Job</span>
               </button>
             ) : null}
 
