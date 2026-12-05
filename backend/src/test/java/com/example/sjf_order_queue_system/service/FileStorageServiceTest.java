@@ -48,4 +48,24 @@ class FileStorageServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> storage.store(exe));
     }
+
+    @Test
+    void store_AcceptsSvgAndZipReferenceArchives() {
+        FileStorageService storage = new FileStorageService(tempDir);
+        MockMultipartFile svg = new MockMultipartFile(
+                "files",
+                "laser_cut_layout.svg",
+                "image/svg+xml",
+                "<svg/>".getBytes(StandardCharsets.UTF_8)
+        );
+        MockMultipartFile zip = new MockMultipartFile(
+                "files",
+                "cad_bundle.zip",
+                "application/zip",
+                "PK".getBytes(StandardCharsets.UTF_8)
+        );
+
+        assertTrue(storage.store(svg).storedFileName().endsWith("_laser_cut_layout.svg"));
+        assertTrue(storage.store(zip).storedFileName().endsWith("_cad_bundle.zip"));
+    }
 }

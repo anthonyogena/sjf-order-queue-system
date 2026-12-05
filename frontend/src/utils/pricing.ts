@@ -8,7 +8,13 @@ export type JobCategory =
 
 export type DocumentColorMode = 'BW' | 'COLOR'
 export type DocumentPaperSize = 'A4' | 'SHORT' | 'LONG'
-export type PhotoSize = '4x6' | '5x7' | 'A4'
+export type PhotoSize =
+  | '1x1_ID'
+  | '2x2_ID'
+  | 'PASSPORT'
+  | '4x6'
+  | '5x7'
+  | 'A4'
 export type PhotoFinish = 'GLOSSY' | 'MATTE'
 export type FilamentMaterial = 'PLA' | 'PETG' | 'ABS'
 export type PrintQuality = 'DRAFT' | 'STANDARD' | 'FINE'
@@ -56,10 +62,18 @@ export interface JobEstimate {
   specsSummary: string
 }
 
+export const CUSTOM_REQUEST_DEFAULT_BURST_MINUTES = 30
+
+export interface CustomJobData {
+  specsText: string
+}
+
 export interface CartItem {
   id: string
   title: string
   specs: JobSpecs
+  notes: string
+  customJob?: CustomJobData | null
   burstMinutes: number
   pricePhp: number
   specsSummary: string
@@ -79,6 +93,8 @@ export const ACCEPTED_FILE_EXTENSIONS = [
   '.gcode',
   '.dxf',
   '.step',
+  '.svg',
+  '.zip',
 ] as const
 
 export const FILE_INPUT_ACCEPT = ACCEPTED_FILE_EXTENSIONS.join(',')
@@ -95,6 +111,11 @@ const EXTENSION_CATEGORY_MAP: Record<string, JobCategory> = {
   '.gcode': 'CNC Milling',
   '.dxf': 'CNC Milling',
   '.step': 'CNC Milling',
+  '.svg': 'CNC Milling',
+}
+
+export function formatCustomSpecsSummary(specsText: string): string {
+  return `Custom Request · ${specsText.trim()}`
 }
 
 const CATEGORY_TO_API: Record<JobCategory, ApiJobCategory> = {
@@ -132,7 +153,10 @@ export function extractFileExtension(filename: string): string {
 
 export function isAcceptedFileExtension(filename: string): boolean {
   const ext = extractFileExtension(filename)
-  return ext.length > 0 && ext in EXTENSION_CATEGORY_MAP
+  return (
+    ext.length > 0 &&
+    (ACCEPTED_FILE_EXTENSIONS as readonly string[]).includes(ext)
+  )
 }
 
 export function detectCategoryFromFilename(
@@ -199,6 +223,54 @@ const PAPER_SIZE_LABELS: Record<DocumentPaperSize, string> = {
   LONG: 'Long',
 }
 
+const PHOTO_SIZE_CONFIG: Record<
+  PhotoSize,
+  { label: string; pricePhp: number; burstPerUnit: number; unitSingular: string; unitPlural: string }
+> = {
+  '1x1_ID': {
+    label: '1x1 ID Package (8 pcs)',
+    pricePhp: 20,
+    burstPerUnit: 0.75,
+    unitSingular: 'pack',
+    unitPlural: 'packs',
+  },
+  '2x2_ID': {
+    label: '2x2 ID Package (4 pcs)',
+    pricePhp: 25,
+    burstPerUnit: 0.75,
+    unitSingular: 'pack',
+    unitPlural: 'packs',
+  },
+  PASSPORT: {
+    label: 'Passport Size (4 pcs)',
+    pricePhp: 30,
+    burstPerUnit: 0.75,
+    unitSingular: 'pack',
+    unitPlural: 'packs',
+  },
+  '4x6': {
+    label: '4x6 Standard',
+    pricePhp: 15,
+    burstPerUnit: 0.75,
+    unitSingular: 'print',
+    unitPlural: 'prints',
+  },
+  '5x7': {
+    label: '5x7 Portrait',
+    pricePhp: 25,
+    burstPerUnit: 0.75,
+    unitSingular: 'print',
+    unitPlural: 'prints',
+  },
+  A4: {
+    label: 'A4 Full Photo',
+    pricePhp: 45,
+    burstPerUnit: 1.5,
+    unitSingular: 'print',
+    unitPlural: 'prints',
+  },
+}
+
 function clampPositiveInt(value: number, fallback: number): number {
   if (!Number.isFinite(value)) {
     return fallback
@@ -206,7 +278,15 @@ function clampPositiveInt(value: number, fallback: number): number {
   return Math.max(1, Math.round(value))
 }
 
-export function calculateJobEstimate(specs: JobSpecs): JobEstimate {
+function withOptionalNote(summary: string, notes?: string): string {
+  const trimmed = notes?.trim()
+  return trimmed ? `${summary} · Note: ${trimmed}` : summary
+}
+
+export function calculateJobEstimate(
+  specs: JobSpecs,
+  notes?: string,
+): JobEstimate {
   switch (specs.category) {
     case 'Document Print': {
       const pages = clampPositiveInt(specs.pages, 1)
@@ -223,23 +303,27 @@ export function calculateJobEstimate(specs: JobSpecs): JobEstimate {
       return {
         burstMinutes,
         pricePhp,
-        specsSummary: `${pages} ${pageWord} × ${copies} ${copyWord} · ${colorLabel} · ${PAPER_SIZE_LABELS[specs.paperSize]} · ${duplexLabel}`,
+        specsSummary: withOptionalNote(
+          `${pages} ${pageWord} × ${copies} ${copyWord} · ${colorLabel} · ${PAPER_SIZE_LABELS[specs.paperSize]} · ${duplexLabel}`,
+          notes,
+        ),
       }
     }
 
     case 'Photo Batch': {
       const quantity = clampPositiveInt(specs.quantity, 1)
-      const perPrintMin = specs.photoSize === 'A4' ? 1.5 : 0.75
-      const burstMinutes = Math.max(1, Math.ceil(quantity * perPrintMin))
-      const unitPrice =
-        specs.photoSize === '4x6' ? 15 : specs.photoSize === '5x7' ? 25 : 45
-      const pricePhp = quantity * unitPrice
+      const config = PHOTO_SIZE_CONFIG[specs.photoSize]
+      const burstMinutes = Math.max(1, Math.ceil(quantity * config.burstPerUnit))
+      const pricePhp = quantity * config.pricePhp
       const finishLabel = specs.finish === 'GLOSSY' ? 'Glossy' : 'Matte'
-      const printWord = quantity === 1 ? 'print' : 'prints'
+      const unitWord = quantity === 1 ? config.unitSingular : config.unitPlural
       return {
         burstMinutes,
         pricePhp,
-        specsSummary: `${specs.photoSize} · ${quantity} ${printWord} · ${finishLabel}`,
+        specsSummary: withOptionalNote(
+          `${config.label} · ${quantity} ${unitWord} · ${finishLabel}`,
+          notes,
+        ),
       }
     }
 
@@ -254,7 +338,10 @@ export function calculateJobEstimate(specs: JobSpecs): JobEstimate {
       return {
         burstMinutes,
         pricePhp,
-        specsSummary: `${specs.material} · ${grams}g · ${QUALITY_LABELS[specs.quality]}`,
+        specsSummary: withOptionalNote(
+          `${specs.material} · ${grams}g · ${QUALITY_LABELS[specs.quality]}`,
+          notes,
+        ),
       }
     }
 
@@ -278,7 +365,10 @@ export function calculateJobEstimate(specs: JobSpecs): JobEstimate {
       return {
         burstMinutes,
         pricePhp,
-        specsSummary: `${CNC_STOCK_LABELS[specs.stockMaterial]} · ${CNC_COMPLEXITY_LABELS[specs.complexity]}`,
+        specsSummary: withOptionalNote(
+          `${CNC_STOCK_LABELS[specs.stockMaterial]} · ${CNC_COMPLEXITY_LABELS[specs.complexity]}`,
+          notes,
+        ),
       }
     }
   }

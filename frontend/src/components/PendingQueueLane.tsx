@@ -217,7 +217,7 @@ export function PendingQueueLane() {
   )
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-1 flex-col gap-3">
       {mutationError ? (
         <ErrorBanner
           message={mutationError}
@@ -265,12 +265,12 @@ export function PendingQueueLane() {
           ))}
         </ol>
       ) : !isQueryError ? (
-        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+        <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           No jobs in the waiting queue. Student print, 3D printing, and CNC
           submissions appear here ordered by shortest estimated duration.
         </div>
       ) : (
-        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+        <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           Waiting for connection to restore.
         </div>
       )}

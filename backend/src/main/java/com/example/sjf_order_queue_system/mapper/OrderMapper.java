@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Component
 public class OrderMapper {
@@ -30,11 +31,14 @@ public class OrderMapper {
         double roundedScore = Math.round(priorityScore * 100.0) / 100.0;
 
         boolean hasFile = order.getStoredFilePath() != null && !order.getStoredFilePath().isBlank();
+        List<String> safeItems = order.getOrderItems() == null
+                ? List.of()
+                : order.getOrderItems().stream().filter(Objects::nonNull).toList();
 
         return new OrderResponse(
                 order.getId(),
                 order.getCustomerName(),
-                List.copyOf(order.getOrderItems()),
+                safeItems,
                 order.getEstimatedPrepTime(),
                 order.getStatus(),
                 order.getCreatedAt(),

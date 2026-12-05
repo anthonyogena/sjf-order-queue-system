@@ -282,14 +282,52 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       expect(headers.get('Authorization')).toBe('Bearer staff-bearer-token')
     })
 
-    // Walk-In Job Drawer defaults blank customer to Walk-In Guest & submits multipart checkout
-    await user.click(screen.getByRole('button', { name: /\+ Walk-In Job/i }))
+    // Walk-In Job Drawer renders as a centered modal with clean 2-tab mode switcher & submits multipart checkout
+    await user.click(screen.getByRole('button', { name: /^Walk-In Job$/i }))
     const walkInDialog = screen.getByRole('dialog')
+    expect(walkInDialog).toHaveClass('rounded-2xl')
+    expect(walkInDialog.parentElement).toHaveClass(
+      'items-center',
+      'justify-center',
+    )
     expect(
       within(walkInDialog).getByRole('heading', {
         name: /Walk-In Job Intake/i,
       }),
     ).toBeInTheDocument()
+    expect(
+      within(walkInDialog).getByRole('button', {
+        name: /Standard Rate Calculator/i,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(walkInDialog).queryByLabelText(/Quoted Price/i),
+    ).toBeNull()
+
+    await user.click(
+      within(walkInDialog).getByRole('button', {
+        name: /Custom Fabrication \/ Special Request/i,
+      }),
+    )
+    // No duplicate machine buttons when Custom mode is active
+    const cncButtons = within(walkInDialog).getAllByRole('button', {
+      name: 'CNC Milling',
+    })
+    expect(cncButtons).toHaveLength(1)
+    await user.click(cncButtons[0])
+    expect(
+      within(walkInDialog).getByText('CNC Milling · Custom Quote'),
+    ).toBeInTheDocument()
+
+    await user.type(
+      within(walkInDialog).getByLabelText(
+        /Custom Specifications \/ Finishing Notes/i,
+      ),
+      '200x150mm matte black acrylic, chamfered edges',
+    )
+    await user.click(within(walkInDialog).getByRole('button', { name: '60m' }))
+    await user.clear(within(walkInDialog).getByLabelText(/Quoted Price/i))
+    await user.type(within(walkInDialog).getByLabelText(/Quoted Price/i), '450')
     await user.click(
       within(walkInDialog).getByRole('button', { name: /Queue Walk-In Job/i }),
     )
@@ -300,7 +338,14 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       )
       expect(checkoutCall).toBeDefined()
       const body = checkoutCall?.[1]?.body as FormData
-      expect(String(body.get('payload'))).toContain('Walk-In Guest')
+      const payload = String(body.get('payload'))
+      expect(payload).toContain('Walk-In Guest')
+      expect(payload).toContain('"category":"CNC_MILLING"')
+      expect(payload).toContain('"estimatedPrepTime":60')
+      expect(payload).toContain('"price":450')
+      expect(payload).toContain(
+        'Custom Request · 200x150mm matte black acrylic, chamfered edges',
+      )
     })
 
     // Pickup Archive Modal displays PICKED_UP & CANCELLED and filters cleanly

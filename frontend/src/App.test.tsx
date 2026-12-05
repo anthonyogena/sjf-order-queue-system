@@ -63,12 +63,12 @@ afterEach(() => {
 })
 
 describe('App routing, branding, and staff auth', () => {
-  it('renders PrintForge kiosk without 240 min cap or inline SJF subtitle and navigates to /how-it-works', async () => {
+  it('renders PrintForge Order Desk without 240 min cap or inline SJF subtitle and navigates to /how-it-works', async () => {
     const user = userEvent.setup()
     renderApp('/')
 
     expect(
-      screen.getByRole('heading', { name: /PrintForge Self-Service Kiosk/i }),
+      screen.getByRole('heading', { name: /Print & Fabrication Order Desk/i }),
     ).toBeInTheDocument()
     expect(screen.queryByText(/240 min cap/i)).toBeNull()
     expect(screen.queryByText(/0 \/ 240 min/i)).toBeNull()
@@ -92,7 +92,7 @@ describe('App routing, branding, and staff auth', () => {
     ).toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: /Back to PrintForge Kiosk/i }),
+      screen.getByRole('button', { name: /Back to Order Desk/i }),
     )
     expect(window.location.pathname).toBe('/')
   })

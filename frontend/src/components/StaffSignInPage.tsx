@@ -178,7 +178,7 @@ export function StaffSignInPage({
               className="touch-target inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>Back to PrintForge Kiosk</span>
+              <span>Back to Order Desk</span>
             </button>
 
             <button

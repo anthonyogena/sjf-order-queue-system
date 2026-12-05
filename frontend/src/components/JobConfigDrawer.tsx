@@ -1,15 +1,25 @@
-import { AlertCircle, FileUp, Paperclip, Trash2, X } from 'lucide-react'
+import {
+  AlertCircle,
+  Clock,
+  FileUp,
+  Paperclip,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CATEGORY_GUIDANCE, JOB_CATEGORIES } from '../data/labPresets'
 import { formatFileSize, formatPhp } from '../utils/formatters'
 import {
+  CUSTOM_REQUEST_DEFAULT_BURST_MINUTES,
   calculateJobEstimate,
   detectCategoryFromFilename,
   FILE_INPUT_ACCEPT,
+  formatCustomSpecsSummary,
   getDefaultSpecsForCategory,
   isAcceptedFileExtension,
   type CncComplexity,
   type CncStockMaterial,
+  type CustomJobData,
   type DocumentColorMode,
   type DocumentPaperSize,
   type FilamentMaterial,
@@ -23,9 +33,12 @@ import { CategoryBadge } from './CategoryBadge'
 
 export interface JobConfigDrawerDraft {
   mode: 'add' | 'edit'
+  isCustomRequest?: boolean
   editingItemId?: string
   title: string
   specs: JobSpecs
+  notes: string
+  customJob?: CustomJobData | null
   file: File | null
   fileName: string | null
 }
@@ -37,6 +50,8 @@ interface JobConfigDrawerProps {
     editingItemId?: string
     title: string
     specs: JobSpecs
+    notes: string
+    customJob?: CustomJobData | null
     burstMinutes: number
     pricePhp: number
     specsSummary: string
@@ -55,10 +70,18 @@ export function JobConfigDrawer({
   const baseId = useId()
   const titleId = `${baseId}-title`
   const titleInputId = `${baseId}-job-title`
+  const notesInputId = `${baseId}-notes`
+  const customSpecsId = `${baseId}-custom-specs`
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const isCustomRequest = Boolean(draft.isCustomRequest)
 
   const [title, setTitle] = useState(draft.title)
   const [specs, setSpecs] = useState<JobSpecs>(draft.specs)
+  const [notes, setNotes] = useState(draft.notes)
+  const [customSpecsText, setCustomSpecsText] = useState(
+    draft.customJob?.specsText ?? '',
+  )
   const [numericDrafts, setNumericDrafts] = useState<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(draft.file)
   const [fileName, setFileName] = useState<string | null>(draft.fileName)
@@ -75,7 +98,10 @@ export function JobConfigDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  const estimate = useMemo(() => calculateJobEstimate(specs), [specs])
+  const standardEstimate = useMemo(
+    () => calculateJobEstimate(specs, notes),
+    [notes, specs],
+  )
   const guidance = CATEGORY_GUIDANCE[specs.category]
 
   function handleCategorySwitch(nextCategory: JobCategory) {
@@ -113,7 +139,7 @@ export function JobConfigDrawer({
     }
     if (!isAcceptedFileExtension(chosen.name)) {
       setErrorMessage(
-        `Unsupported file "${chosen.name}". Accepted: .pdf, .docx, .png, .jpg, .jpeg, .stl, .3mf, .obj, .gcode, .dxf, .step.`,
+        `Unsupported file "${chosen.name}". Accepted: .pdf, .docx, .png, .jpg, .jpeg, .stl, .3mf, .obj, .gcode, .dxf, .step, .svg, .zip.`,
       )
       return
     }
@@ -121,7 +147,9 @@ export function JobConfigDrawer({
     setErrorMessage(null)
     setFile(chosen)
     setFileName(chosen.name)
-    setTitle(chosen.name)
+    if (!isCustomRequest || title.trim().length === 0) {
+      setTitle(chosen.name)
+    }
 
     const detected = detectCategoryFromFilename(chosen.name)
     if (detected && detected !== specs.category) {
@@ -148,6 +176,39 @@ export function JobConfigDrawer({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (isCustomRequest) {
+      const trimmedTitle = title.trim()
+      const trimmedSpecs = customSpecsText.trim()
+      if (trimmedTitle.length === 0) {
+        setErrorMessage('Enter a Job / Project Title for this custom request.')
+        return
+      }
+      if (trimmedSpecs.length === 0) {
+        setErrorMessage(
+          'Enter Custom Specifications, Dimensions & Finishing details.',
+        )
+        return
+      }
+
+      const customJob: CustomJobData = {
+        specsText: trimmedSpecs,
+      }
+
+      onSave({
+        editingItemId: draft.editingItemId,
+        title: trimmedTitle,
+        specs,
+        notes: '',
+        customJob,
+        burstMinutes: CUSTOM_REQUEST_DEFAULT_BURST_MINUTES,
+        pricePhp: 0,
+        specsSummary: formatCustomSpecsSummary(trimmedSpecs),
+        file,
+        fileName,
+      })
+      return
+    }
 
     const trimmedTitle = title.trim() || fileName || `${specs.category} Job`
 
@@ -177,9 +238,11 @@ export function JobConfigDrawer({
       editingItemId: draft.editingItemId,
       title: trimmedTitle,
       specs,
-      burstMinutes: estimate.burstMinutes,
-      pricePhp: estimate.pricePhp,
-      specsSummary: estimate.specsSummary,
+      notes: notes.trim(),
+      customJob: null,
+      burstMinutes: standardEstimate.burstMinutes,
+      pricePhp: standardEstimate.pricePhp,
+      specsSummary: standardEstimate.specsSummary,
       file,
       fileName,
     })
@@ -190,7 +253,7 @@ export function JobConfigDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose()
@@ -201,28 +264,44 @@ export function JobConfigDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex h-full w-full max-w-lg flex-col bg-[var(--bg-panel)] shadow-2xl"
+        className="flex w-full max-w-lg max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-5 py-3.5">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <CategoryBadge category={specs.category} />
+              {isCustomRequest ? (
+                <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  <span>{specs.category} · Custom Request</span>
+                </span>
+              ) : (
+                <CategoryBadge category={specs.category} />
+              )}
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                {draft.mode === 'edit' ? 'Edit Cart Job' : 'Configure Job'}
+                {draft.mode === 'edit'
+                  ? 'Edit Cart Job'
+                  : isCustomRequest
+                    ? 'Special Request'
+                    : 'Configure Job'}
               </span>
             </div>
             <h2
               id={titleId}
               className="mt-1 truncate text-base font-bold tracking-tight text-[var(--ink-primary)]"
             >
-              {draft.mode === 'edit' ? 'Update Job Specifications' : 'Configure & Add to Checkout'}
+              {isCustomRequest
+                ? draft.mode === 'edit'
+                  ? 'Update Custom Job Request'
+                  : 'Custom Fabrication / Special Request'
+                : draft.mode === 'edit'
+                  ? 'Update Job Specifications'
+                  : 'Configure & Add to Checkout'}
             </h2>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close configuration drawer"
+            aria-label="Close configuration modal"
             className="touch-target inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-muted)] hover:border-[var(--border-control)] hover:text-[var(--ink-primary)]"
           >
             <X className="size-4" aria-hidden="true" />
@@ -234,11 +313,97 @@ export function JobConfigDrawer({
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {/* File picker dropzone */}
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 pt-4 pb-6">
+            {isCustomRequest ? (
+              <>
+                <div className="space-y-1">
+                  <label
+                    htmlFor={titleInputId}
+                    className="block text-xs font-medium text-[var(--ink-primary)]"
+                  >
+                    Job / Project Title{' '}
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--status-cancel-ink)]"
+                    >
+                      *
+                    </span>
+                  </label>
+                  <input
+                    id={titleInputId}
+                    type="text"
+                    required
+                    value={title}
+                    placeholder="e.g. Custom Drone Frame + Acrylic Cover"
+                    onChange={(e) => {
+                      setTitle(e.target.value)
+                      setErrorMessage(null)
+                    }}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[var(--ink-primary)]">
+                    Target Machine Station
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {JOB_CATEGORIES.map((category) => {
+                      const selected = specs.category === category
+                      return (
+                        <button
+                          key={category}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleCategorySwitch(category)}
+                          className={`rounded-md border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                            selected
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-control)]'
+                          }`}
+                        >
+                          {category}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor={customSpecsId}
+                    className="block text-xs font-medium text-[var(--ink-primary)]"
+                  >
+                    Custom Specifications, Dimensions &amp; Finishing{' '}
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--status-cancel-ink)]"
+                    >
+                      *
+                    </span>
+                  </label>
+                  <textarea
+                    id={customSpecsId}
+                    rows={3}
+                    required
+                    value={customSpecsText}
+                    onChange={(e) => {
+                      setCustomSpecsText(e.target.value)
+                      setErrorMessage(null)
+                    }}
+                    placeholder="e.g. 200x150mm, 3mm matte black acrylic, chamfered edges, rush assembly"
+                    className="w-full rounded-md border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-2 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors hover:border-[var(--border-control-hover)]"
+                  />
+                </div>
+              </>
+            ) : null}
+
+            {/* Reference / Job File upload dropzone */}
             <div className="space-y-1.5">
               <span className="block text-xs font-medium text-[var(--ink-primary)]">
-                Attach Job File (optional)
+                {isCustomRequest
+                  ? 'Reference / Design File Upload (optional)'
+                  : 'Attach Job File (optional)'}
               </span>
               <div
                 onDragOver={(e) => {
@@ -313,7 +478,9 @@ export function JobConfigDrawer({
                         aria-hidden="true"
                       />
                       <span>
-                        Drop a file or browse ({guidance.acceptedFiles})
+                        {isCustomRequest
+                          ? 'Drop or browse (.pdf, .stl, .step, .obj, .dxf, .svg, .zip...)'
+                          : `Drop a file or browse (${guidance.acceptedFiles})`}
                       </span>
                     </div>
                     <button
@@ -328,382 +495,422 @@ export function JobConfigDrawer({
               </div>
             </div>
 
-            {/* Job Title / Filename */}
-            <div className="space-y-1">
-              <label
-                htmlFor={titleInputId}
-                className="block text-xs font-medium text-[var(--ink-primary)]"
-              >
-                Job Name / File Label
-              </label>
-              <input
-                id={titleInputId}
-                type="text"
-                value={title}
-                placeholder={guidance.placeholderFile}
-                onChange={(e) => setTitle(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-
-            {/* Category selector */}
-            <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-[var(--ink-primary)]">
-                Machine Category
-              </span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {JOB_CATEGORIES.map((category) => {
-                  const selected = specs.category === category
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => handleCategorySwitch(category)}
-                      className={`rounded-md border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
-                        selected
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-control)]'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Category-specific configurator inputs */}
-            {specs.category === 'Document Print' ? (
-              <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-pages`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Pages
-                    </label>
-                    <input
-                      id={`${baseId}-pages`}
-                      type="number"
-                      min={1}
-                      value={getNumericInputValue('pages', specs.pages)}
-                      onChange={(e) =>
-                        handleNumericFieldChange('pages', e.target.value, (v) =>
-                          setSpecs((prev) =>
-                            prev.category === 'Document Print'
-                              ? { ...prev, pages: v }
-                              : prev,
-                          ),
-                        )
-                      }
-                      className={`${inputClass} font-mono tabular-nums`}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-copies`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Copies
-                    </label>
-                    <input
-                      id={`${baseId}-copies`}
-                      type="number"
-                      min={1}
-                      value={getNumericInputValue('copies', specs.copies)}
-                      onChange={(e) =>
-                        handleNumericFieldChange('copies', e.target.value, (v) =>
-                          setSpecs((prev) =>
-                            prev.category === 'Document Print'
-                              ? { ...prev, copies: v }
-                              : prev,
-                          ),
-                        )
-                      }
-                      className={`${inputClass} font-mono tabular-nums`}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-color-mode`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Color Mode
-                    </label>
-                    <select
-                      id={`${baseId}-color-mode`}
-                      value={specs.colorMode}
-                      onChange={(e) =>
-                        setSpecs({
-                          ...specs,
-                          colorMode: e.target.value as DocumentColorMode,
-                        })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="BW">B&amp;W (₱3/page)</option>
-                      <option value="COLOR">Colored (₱10/page)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-paper-size`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Paper Size
-                    </label>
-                    <select
-                      id={`${baseId}-paper-size`}
-                      value={specs.paperSize}
-                      onChange={(e) =>
-                        setSpecs({
-                          ...specs,
-                          paperSize: e.target.value as DocumentPaperSize,
-                        })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="A4">A4</option>
-                      <option value="SHORT">Short (Letter)</option>
-                      <option value="LONG">Long (Legal)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-xs font-medium text-[var(--ink-primary)]">
+            {!isCustomRequest ? (
+              <>
+                <div className="space-y-1">
+                  <label
+                    htmlFor={titleInputId}
+                    className="block text-xs font-medium text-[var(--ink-primary)]"
+                  >
+                    Job Name / File Label
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={specs.duplex}
-                    onChange={(e) =>
-                      setSpecs({ ...specs, duplex: e.target.checked })
-                    }
-                    className="size-4 rounded border-[var(--border-control)] accent-[var(--accent-primary)]"
+                    id={titleInputId}
+                    type="text"
+                    value={title}
+                    placeholder={guidance.placeholderFile}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className={inputClass}
                   />
-                  <span>Duplex (double-sided · faster throughput)</span>
-                </label>
-              </div>
-            ) : null}
+                </div>
 
-            {specs.category === 'Photo Batch' ? (
-              <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-photo-size`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Print Size
-                    </label>
-                    <select
-                      id={`${baseId}-photo-size`}
-                      value={specs.photoSize}
-                      onChange={(e) =>
-                        setSpecs({
-                          ...specs,
-                          photoSize: e.target.value as PhotoSize,
-                        })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="4x6">4×6 (₱15 each)</option>
-                      <option value="5x7">5×7 (₱25 each)</option>
-                      <option value="A4">A4 (₱45 each)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-photo-qty`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Quantity
-                    </label>
-                    <input
-                      id={`${baseId}-photo-qty`}
-                      type="number"
-                      min={1}
-                      value={getNumericInputValue('quantity', specs.quantity)}
-                      onChange={(e) =>
-                        handleNumericFieldChange(
-                          'quantity',
-                          e.target.value,
-                          (v) =>
-                            setSpecs((prev) =>
-                              prev.category === 'Photo Batch'
-                                ? { ...prev, quantity: v }
-                                : prev,
-                            ),
-                        )
-                      }
-                      className={`${inputClass} font-mono tabular-nums`}
-                    />
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[var(--ink-primary)]">
+                    Machine Category
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {JOB_CATEGORIES.map((category) => {
+                      const selected = specs.category === category
+                      return (
+                        <button
+                          key={category}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleCategorySwitch(category)}
+                          className={`rounded-md border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                            selected
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-control)]'
+                          }`}
+                        >
+                          {category}
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor={`${baseId}-photo-finish`}
-                    className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                  >
-                    Paper Finish
-                  </label>
-                  <select
-                    id={`${baseId}-photo-finish`}
-                    value={specs.finish}
-                    onChange={(e) =>
-                      setSpecs({
-                        ...specs,
-                        finish: e.target.value as PhotoFinish,
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="GLOSSY">Glossy</option>
-                    <option value="MATTE">Matte</option>
-                  </select>
-                </div>
-              </div>
-            ) : null}
+                {specs.category === 'Document Print' ? (
+                  <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-pages`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Pages
+                        </label>
+                        <input
+                          id={`${baseId}-pages`}
+                          type="number"
+                          min={1}
+                          value={getNumericInputValue('pages', specs.pages)}
+                          onChange={(e) =>
+                            handleNumericFieldChange(
+                              'pages',
+                              e.target.value,
+                              (v) =>
+                                setSpecs((prev) =>
+                                  prev.category === 'Document Print'
+                                    ? { ...prev, pages: v }
+                                    : prev,
+                                ),
+                            )
+                          }
+                          className={`${inputClass} font-mono tabular-nums`}
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-copies`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Copies
+                        </label>
+                        <input
+                          id={`${baseId}-copies`}
+                          type="number"
+                          min={1}
+                          value={getNumericInputValue('copies', specs.copies)}
+                          onChange={(e) =>
+                            handleNumericFieldChange(
+                              'copies',
+                              e.target.value,
+                              (v) =>
+                                setSpecs((prev) =>
+                                  prev.category === 'Document Print'
+                                    ? { ...prev, copies: v }
+                                    : prev,
+                                ),
+                            )
+                          }
+                          className={`${inputClass} font-mono tabular-nums`}
+                        />
+                      </div>
+                    </div>
 
-            {specs.category === '3D Print' ? (
-              <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-filament`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Filament Material
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-color-mode`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Color Mode
+                        </label>
+                        <select
+                          id={`${baseId}-color-mode`}
+                          value={specs.colorMode}
+                          onChange={(e) =>
+                            setSpecs({
+                              ...specs,
+                              colorMode: e.target.value as DocumentColorMode,
+                            })
+                          }
+                          className={inputClass}
+                        >
+                          <option value="BW">B&amp;W (₱3/page)</option>
+                          <option value="COLOR">Colored (₱10/page)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-paper-size`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Paper Size
+                        </label>
+                        <select
+                          id={`${baseId}-paper-size`}
+                          value={specs.paperSize}
+                          onChange={(e) =>
+                            setSpecs({
+                              ...specs,
+                              paperSize: e.target.value as DocumentPaperSize,
+                            })
+                          }
+                          className={inputClass}
+                        >
+                          <option value="A4">A4</option>
+                          <option value="SHORT">Short (Letter)</option>
+                          <option value="LONG">Long (Legal)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-xs font-medium text-[var(--ink-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={specs.duplex}
+                        onChange={(e) =>
+                          setSpecs({ ...specs, duplex: e.target.checked })
+                        }
+                        className="size-4 rounded border-[var(--border-control)] accent-[var(--accent-primary)]"
+                      />
+                      <span>Duplex (double-sided · faster throughput)</span>
                     </label>
-                    <select
-                      id={`${baseId}-filament`}
-                      value={specs.material}
-                      onChange={(e) =>
-                        setSpecs({
-                          ...specs,
-                          material: e.target.value as FilamentMaterial,
-                        })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="PLA">PLA (₱8/g + ₱50)</option>
-                      <option value="PETG">PETG (₱10/g + ₱50)</option>
-                      <option value="ABS">ABS (₱12/g + ₱50)</option>
-                    </select>
                   </div>
-                  <div>
-                    <label
-                      htmlFor={`${baseId}-grams`}
-                      className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                    >
-                      Weight (grams)
-                    </label>
-                    <input
-                      id={`${baseId}-grams`}
-                      type="number"
-                      min={1}
-                      value={getNumericInputValue(
-                        'filamentGrams',
-                        specs.filamentGrams,
-                      )}
-                      onChange={(e) =>
-                        handleNumericFieldChange(
-                          'filamentGrams',
-                          e.target.value,
-                          (v) =>
-                            setSpecs((prev) =>
-                              prev.category === '3D Print'
-                                ? { ...prev, filamentGrams: v }
-                                : prev,
-                            ),
-                        )
-                      }
-                      className={`${inputClass} font-mono tabular-nums`}
-                    />
+                ) : null}
+
+                {specs.category === 'Photo Batch' ? (
+                  <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-photo-size`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Print Size
+                        </label>
+                        <select
+                          id={`${baseId}-photo-size`}
+                          value={specs.photoSize}
+                          onChange={(e) =>
+                            setSpecs({
+                              ...specs,
+                              photoSize: e.target.value as PhotoSize,
+                            })
+                          }
+                          className={inputClass}
+                        >
+                          <option value="1x1_ID">
+                            1x1 ID Package (8 pcs) (₱20)
+                          </option>
+                          <option value="2x2_ID">
+                            2x2 ID Package (4 pcs) (₱25)
+                          </option>
+                          <option value="PASSPORT">
+                            Passport Size (4 pcs) (₱30)
+                          </option>
+                          <option value="4x6">4x6 Standard (₱15)</option>
+                          <option value="5x7">5x7 Portrait (₱25)</option>
+                          <option value="A4">A4 Full Photo (₱45)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-photo-qty`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Quantity
+                        </label>
+                        <input
+                          id={`${baseId}-photo-qty`}
+                          type="number"
+                          min={1}
+                          value={getNumericInputValue(
+                            'quantity',
+                            specs.quantity,
+                          )}
+                          onChange={(e) =>
+                            handleNumericFieldChange(
+                              'quantity',
+                              e.target.value,
+                              (v) =>
+                                setSpecs((prev) =>
+                                  prev.category === 'Photo Batch'
+                                    ? { ...prev, quantity: v }
+                                    : prev,
+                                ),
+                            )
+                          }
+                          className={`${inputClass} font-mono tabular-nums`}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`${baseId}-photo-finish`}
+                        className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                      >
+                        Paper Finish
+                      </label>
+                      <select
+                        id={`${baseId}-photo-finish`}
+                        value={specs.finish}
+                        onChange={(e) =>
+                          setSpecs({
+                            ...specs,
+                            finish: e.target.value as PhotoFinish,
+                          })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="GLOSSY">Glossy</option>
+                        <option value="MATTE">Matte</option>
+                      </select>
+                    </div>
                   </div>
-                </div>
+                ) : null}
 
-                <div>
-                  <label
-                    htmlFor={`${baseId}-quality`}
-                    className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                  >
-                    Layer Quality
-                  </label>
-                  <select
-                    id={`${baseId}-quality`}
-                    value={specs.quality}
-                    onChange={(e) =>
-                      setSpecs({
-                        ...specs,
-                        quality: e.target.value as PrintQuality,
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="DRAFT">Draft (0.28mm · 0.7× time)</option>
-                    <option value="STANDARD">
-                      Standard (0.20mm · 1.0× time)
-                    </option>
-                    <option value="FINE">Fine (0.12mm · 1.4× time)</option>
-                  </select>
-                </div>
-              </div>
-            ) : null}
+                {specs.category === '3D Print' ? (
+                  <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-filament`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Filament Material
+                        </label>
+                        <select
+                          id={`${baseId}-filament`}
+                          value={specs.material}
+                          onChange={(e) =>
+                            setSpecs({
+                              ...specs,
+                              material: e.target.value as FilamentMaterial,
+                            })
+                          }
+                          className={inputClass}
+                        >
+                          <option value="PLA">PLA (₱8/g + ₱50)</option>
+                          <option value="PETG">PETG (₱10/g + ₱50)</option>
+                          <option value="ABS">ABS (₱12/g + ₱50)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`${baseId}-grams`}
+                          className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Weight (grams)
+                        </label>
+                        <input
+                          id={`${baseId}-grams`}
+                          type="number"
+                          min={1}
+                          value={getNumericInputValue(
+                            'filamentGrams',
+                            specs.filamentGrams,
+                          )}
+                          onChange={(e) =>
+                            handleNumericFieldChange(
+                              'filamentGrams',
+                              e.target.value,
+                              (v) =>
+                                setSpecs((prev) =>
+                                  prev.category === '3D Print'
+                                    ? { ...prev, filamentGrams: v }
+                                    : prev,
+                                ),
+                            )
+                          }
+                          className={`${inputClass} font-mono tabular-nums`}
+                        />
+                      </div>
+                    </div>
 
-            {specs.category === 'CNC Milling' ? (
-              <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
-                <div>
-                  <label
-                    htmlFor={`${baseId}-cnc-stock`}
-                    className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
-                  >
-                    Stock Material
-                  </label>
-                  <select
-                    id={`${baseId}-cnc-stock`}
-                    value={specs.stockMaterial}
-                    onChange={(e) =>
-                      setSpecs({
-                        ...specs,
-                        stockMaterial: e.target.value as CncStockMaterial,
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="ACRYLIC">Acrylic (₱120 base)</option>
-                    <option value="PLYWOOD">Plywood (₱150 base)</option>
-                    <option value="ALUMINUM">6061 Aluminum (₱280 base)</option>
-                  </select>
-                </div>
+                    <div>
+                      <label
+                        htmlFor={`${baseId}-quality`}
+                        className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                      >
+                        Layer Quality
+                      </label>
+                      <select
+                        id={`${baseId}-quality`}
+                        value={specs.quality}
+                        onChange={(e) =>
+                          setSpecs({
+                            ...specs,
+                            quality: e.target.value as PrintQuality,
+                          })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="DRAFT">Draft (0.28mm · 0.7× time)</option>
+                        <option value="STANDARD">
+                          Standard (0.20mm · 1.0× time)
+                        </option>
+                        <option value="FINE">Fine (0.12mm · 1.4× time)</option>
+                      </select>
+                    </div>
+                  </div>
+                ) : null}
 
-                <div>
+                {specs.category === 'CNC Milling' ? (
+                  <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
+                    <div>
+                      <label
+                        htmlFor={`${baseId}-cnc-stock`}
+                        className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                      >
+                        Stock Material
+                      </label>
+                      <select
+                        id={`${baseId}-cnc-stock`}
+                        value={specs.stockMaterial}
+                        onChange={(e) =>
+                          setSpecs({
+                            ...specs,
+                            stockMaterial: e.target.value as CncStockMaterial,
+                          })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="ACRYLIC">Acrylic (₱120 base)</option>
+                        <option value="PLYWOOD">Plywood (₱150 base)</option>
+                        <option value="ALUMINUM">
+                          6061 Aluminum (₱280 base)
+                        </option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`${baseId}-cnc-complexity`}
+                        className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                      >
+                        Toolpath Complexity
+                      </label>
+                      <select
+                        id={`${baseId}-cnc-complexity`}
+                        value={specs.complexity}
+                        onChange={(e) =>
+                          setSpecs({
+                            ...specs,
+                            complexity: e.target.value as CncComplexity,
+                          })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="2D_CUT">2D Profile Cut (1.0×)</option>
+                        <option value="3D_RELIEF">
+                          3D Relief Milling (1.5×)
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="space-y-1">
                   <label
-                    htmlFor={`${baseId}-cnc-complexity`}
-                    className="mb-1 block text-xs font-medium text-[var(--ink-primary)]"
+                    htmlFor={notesInputId}
+                    className="block text-xs font-medium text-[var(--ink-primary)]"
                   >
-                    Toolpath Complexity
+                    Special Instructions / Customer Notes (optional)
                   </label>
-                  <select
-                    id={`${baseId}-cnc-complexity`}
-                    value={specs.complexity}
-                    onChange={(e) =>
-                      setSpecs({
-                        ...specs,
-                        complexity: e.target.value as CncComplexity,
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="2D_CUT">2D Profile Cut (1.0×)</option>
-                    <option value="3D_RELIEF">3D Relief Milling (1.5×)</option>
-                  </select>
+                  <textarea
+                    id={notesInputId}
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="e.g. White background for 2x2 ID, spiral bind, 20% infill..."
+                    className="w-full rounded-md border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-2 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors hover:border-[var(--border-control-hover)]"
+                  />
                 </div>
-              </div>
+              </>
             ) : null}
 
             {errorMessage ? (
@@ -722,26 +929,39 @@ export function JobConfigDrawer({
             ) : null}
           </div>
 
-          {/* Live estimate footer */}
           <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-well)] px-5 py-3.5">
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-2.5">
-              <div>
-                <p className="text-[11px] font-medium text-[var(--ink-muted)]">
-                  Estimated Burst Time (BT)
-                </p>
-                <p className="font-mono text-base font-bold tabular-nums text-[var(--ink-primary)]">
-                  {estimate.burstMinutes} min
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-[11px] font-medium text-[var(--ink-muted)]">
-                  Line Price
-                </p>
-                <p className="font-mono text-base font-bold tabular-nums text-[var(--brand-amber)]">
-                  {formatPhp(estimate.pricePhp)}
+            {isCustomRequest ? (
+              <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                    <Clock className="size-3 shrink-0" aria-hidden="true" />
+                    <span>Quote &amp; Duration Pending Staff Review</span>
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-xs font-semibold text-amber-900">
+                  ₱ TBD — Quoted by lab staff before production
                 </p>
               </div>
-            </div>
+            ) : (
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-2.5">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                    Estimated Burst Time (BT)
+                  </p>
+                  <p className="font-mono text-base font-bold tabular-nums text-[var(--ink-primary)]">
+                    {standardEstimate.burstMinutes} min
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+                    Line Price
+                  </p>
+                  <p className="font-mono text-base font-bold tabular-nums text-[var(--brand-amber)]">
+                    {formatPhp(standardEstimate.pricePhp)}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               {draft.mode === 'edit' && draft.editingItemId && onRemoveItem ? (

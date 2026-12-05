@@ -359,10 +359,14 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderResponse buildOrderResponse(Order order, LocalDateTime now) {
+        LocalDateTime createdAt = order.getCreatedAt();
         LocalDateTime endPoint = (order.getStartedAt() != null) ? order.getStartedAt() : now;
-        long waitingSeconds = Math.max(0, ChronoUnit.SECONDS.between(order.getCreatedAt(), endPoint));
+        long waitingSeconds = (createdAt != null && endPoint != null)
+                ? Math.max(0, ChronoUnit.SECONDS.between(createdAt, endPoint))
+                : 0L;
+        double burstScore = order.getEstimatedPrepTime() != null ? order.getEstimatedPrepTime() : 0.0;
         // Pure non-preemptive SJF: priority never drifts with time. Keep the legacy
         // DTO field populated with the upfront burst time for client compatibility.
-        return orderMapper.mapToOrderResponse(order, waitingSeconds, order.getEstimatedPrepTime());
+        return orderMapper.mapToOrderResponse(order, waitingSeconds, burstScore);
     }
 }
