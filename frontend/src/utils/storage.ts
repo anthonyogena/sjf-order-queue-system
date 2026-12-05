@@ -1,4 +1,5 @@
-import type { BatchItem, JobCategory } from '../data/labPresets'
+import type { JobCategory } from '../data/labPresets'
+import { calculateJobEstimate, type CartItem, type JobSpecs } from './pricing'
 
 export interface SubmittedTicketRecord {
   id: number
@@ -6,14 +7,23 @@ export interface SubmittedTicketRecord {
   customerName: string
   estimatedPrepTime: number
   submittedAt: string
+  batchCode?: string | null
+  price?: number | null
 }
 
-export interface StudentDraftState {
-  batchItems: BatchItem[]
+interface StoredCartItem {
+  id: string
+  title: string
+  specs: JobSpecs
+  fileName: string | null
+}
+
+export interface CartDraftState {
+  cartItems: CartItem[]
   requesterName: string
 }
 
-const DRAFT_STORAGE_KEY = 'sjf-lab-student-draft-v1'
+const CART_DRAFT_STORAGE_KEY = 'printforge-kiosk-cart-v2'
 const TICKETS_STORAGE_KEY = 'sjf-lab-submitted-tickets-v1'
 const MAX_SAVED_TICKETS = 10
 
@@ -21,51 +31,82 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isValidBatchItem(item: unknown): item is BatchItem {
-  if (!isRecord(item)) {
+function isValidSpecs(specs: unknown): specs is JobSpecs {
+  if (!isRecord(specs) || typeof specs.category !== 'string') {
     return false
   }
   return (
-    typeof item.id === 'string' &&
-    typeof item.name === 'string' &&
-    typeof item.category === 'string' &&
-    typeof item.burstMinutes === 'number' &&
-    Number.isFinite(item.burstMinutes) &&
-    item.burstMinutes >= 1 &&
-    typeof item.quantity === 'number' &&
-    Number.isInteger(item.quantity) &&
-    item.quantity >= 1
+    specs.category === 'Document Print' ||
+    specs.category === 'Photo Batch' ||
+    specs.category === '3D Print' ||
+    specs.category === 'CNC Milling'
   )
 }
 
-export function loadStudentDraft(): StudentDraftState {
-  try {
-    const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY)
-    if (!raw) {
-      return { batchItems: [], requesterName: '' }
-    }
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) {
-      return { batchItems: [], requesterName: '' }
-    }
-    const batchItems = Array.isArray(parsed.batchItems)
-      ? parsed.batchItems.filter(isValidBatchItem)
-      : []
-    const requesterName =
-      typeof parsed.requesterName === 'string' ? parsed.requesterName : ''
-    return { batchItems, requesterName }
-  } catch {
-    return { batchItems: [], requesterName: '' }
+function restoreCartItem(entry: unknown): CartItem | null {
+  if (
+    !isRecord(entry) ||
+    typeof entry.id !== 'string' ||
+    typeof entry.title !== 'string' ||
+    !isValidSpecs(entry.specs)
+  ) {
+    return null
+  }
+  const estimate = calculateJobEstimate(entry.specs)
+  return {
+    id: entry.id,
+    title: entry.title,
+    specs: entry.specs,
+    burstMinutes: estimate.burstMinutes,
+    pricePhp: estimate.pricePhp,
+    specsSummary: estimate.specsSummary,
+    file: null,
+    fileName: typeof entry.fileName === 'string' ? entry.fileName : null,
   }
 }
 
-export function saveStudentDraft(draft: StudentDraftState): void {
+export function loadCartDraft(): CartDraftState {
   try {
-    if (draft.batchItems.length === 0 && draft.requesterName.length === 0) {
-      window.localStorage.removeItem(DRAFT_STORAGE_KEY)
+    const raw = window.localStorage.getItem(CART_DRAFT_STORAGE_KEY)
+    if (!raw) {
+      return { cartItems: [], requesterName: '' }
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed)) {
+      return { cartItems: [], requesterName: '' }
+    }
+    const cartItems = Array.isArray(parsed.cartItems)
+      ? parsed.cartItems
+          .map(restoreCartItem)
+          .filter((item): item is CartItem => item !== null)
+      : []
+    const requesterName =
+      typeof parsed.requesterName === 'string' ? parsed.requesterName : ''
+    return { cartItems, requesterName }
+  } catch {
+    return { cartItems: [], requesterName: '' }
+  }
+}
+
+export function saveCartDraft(draft: CartDraftState): void {
+  try {
+    if (draft.cartItems.length === 0 && draft.requesterName.length === 0) {
+      window.localStorage.removeItem(CART_DRAFT_STORAGE_KEY)
       return
     }
-    window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft))
+    const serializableItems: StoredCartItem[] = draft.cartItems.map((item) => ({
+      id: item.id,
+      title: item.title,
+      specs: item.specs,
+      fileName: item.fileName,
+    }))
+    window.localStorage.setItem(
+      CART_DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        cartItems: serializableItems,
+        requesterName: draft.requesterName,
+      }),
+    )
   } catch {
     // Ignore storage quota or private-mode errors.
   }

@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
+import { HowItWorksPage } from './components/HowItWorksPage'
 import { OperatorDashboard } from './components/OperatorDashboard'
-import { StationHeader, type AppRoute } from './components/StationHeader'
+import { StaffSignInPage } from './components/StaffSignInPage'
+import { StationHeader } from './components/StationHeader'
 import { StudentStation } from './components/StudentStation'
-
-function resolveRoute(pathname: string): AppRoute {
-  const normalized = pathname.replace(/\/+$/, '') || '/'
-  return normalized === '/operator' ? '/operator' : '/'
-}
-
-const ROUTE_TITLES: Record<AppRoute, string> = {
-  '/': 'Student Station | Campus Print, 3D & CNC Lab',
-  '/operator': 'Technician Dashboard | Campus Print, 3D & CNC Lab',
-}
+import type { StaffSession } from './types/order'
+import {
+  clearStaffSession,
+  loadStaffSession,
+  saveStaffSession,
+  subscribeStaffAuthExpired,
+} from './utils/auth'
+import { resolveRoute, ROUTE_TITLES, type AppRoute } from './utils/routes'
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
     resolveRoute(window.location.pathname),
   )
+  const [staffSession, setStaffSession] = useState<StaffSession | null>(() =>
+    loadStaffSession(),
+  )
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<
+    string | null
+  >(null)
 
   useEffect(() => {
     document.title = ROUTE_TITLES[route]
@@ -34,12 +40,52 @@ export function App() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
+  useEffect(() => {
+    return subscribeStaffAuthExpired(() => {
+      setStaffSession(null)
+      setSessionExpiredNotice(
+        'Your staff session expired. Please sign in again.',
+      )
+      setRoute('/staff')
+    })
+  }, [])
+
   const navigate = useCallback((nextRoute: AppRoute) => {
     if (window.location.pathname !== nextRoute) {
       window.history.pushState(null, '', nextRoute)
     }
     setRoute(nextRoute)
   }, [])
+
+  const handleAuthenticated = useCallback((session: StaffSession) => {
+    saveStaffSession(session)
+    setStaffSession(session)
+    setSessionExpiredNotice(null)
+  }, [])
+
+  const handleSignOut = useCallback(() => {
+    clearStaffSession()
+    setStaffSession(null)
+    setSessionExpiredNotice(null)
+    if (route === '/staff') {
+      navigate('/')
+    }
+  }, [navigate, route])
+
+  let content = <StudentStation />
+  if (route === '/how-it-works') {
+    content = <HowItWorksPage onBackToKiosk={() => navigate('/')} />
+  } else if (route === '/staff') {
+    content = staffSession ? (
+      <OperatorDashboard />
+    ) : (
+      <StaffSignInPage
+        onAuthenticated={handleAuthenticated}
+        onBackToKiosk={() => navigate('/')}
+        sessionExpiredNotice={sessionExpiredNotice}
+      />
+    )
+  }
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -50,9 +96,14 @@ export function App() {
         Skip to main content
       </a>
 
-      <StationHeader currentPath={route} onNavigate={navigate} />
+      <StationHeader
+        currentPath={route}
+        onNavigate={navigate}
+        staffSession={staffSession}
+        onSignOut={handleSignOut}
+      />
 
-      {route === '/operator' ? <OperatorDashboard /> : <StudentStation />}
+      {content}
     </div>
   )
 }

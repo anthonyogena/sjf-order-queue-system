@@ -34,3 +34,28 @@ export function formatTimestamp(iso: string | null | undefined): string {
   }
   return timestampFormatter.format(date)
 }
+
+const phpFormatter = new Intl.NumberFormat('en-PH', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+export function formatPhp(amount: number | null | undefined): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+    return '₱0.00'
+  }
+  return `₱${phpFormatter.format(amount)}`
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return '0 B'
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}

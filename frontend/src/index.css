@@ -9,18 +9,20 @@
   --bg-track: #E2E8F0;
   --bg-selected: #EFF6FF;
 
-  /* Deep academic navy shell & subtle gold bottom accent */
-  --bg-shell: #0F2942;
-  --bg-shell-elevated: #173858;
-  --bg-shell-hover: #1E476E;
+  /* Deep slate shell & warm amber brand accent */
+  --bg-shell: #0F172A;
+  --bg-shell-elevated: #1E293B;
+  --bg-shell-hover: #334155;
   --ink-on-shell: #FFFFFF;
   --ink-shell-muted: #E2E8F0;
-  --border-shell: #6E93B8;
-  --border-header-gold: #D4A017;
-  --mark-gold: #FBBF24;
+  --border-shell: #475569;
+  --border-header-gold: #D97706;
+  --brand-amber: #D97706;
+  --brand-amber-hover: #B45309;
+  --mark-gold: #F59E0B;
   --focus-shell: #93C5FD;
 
-  /* Academic carbon slate ink hierarchy (WCAG AA/AAA verified) */
+  /* Industrial slate ink hierarchy (WCAG AA/AAA verified) */
   --ink-primary: #0F172A;
   --ink-muted: #475569;
 
@@ -30,10 +32,10 @@
   --border-control-hover: #475569;
   --border-error-strong: #C81E1E;
 
-  /* Primary university engineering navy action */
-  --accent-primary: #0F2942;
-  --accent-primary-hover: #173B5E;
-  --accent-copper: #B45309;
+  /* Primary deep slate action */
+  --accent-primary: #0F172A;
+  --accent-primary-hover: #1E293B;
+  --accent-copper: #D97706;
 
   /* Queue lifecycle semantic tokens (exclusive to queue & sync states) */
   --status-pending-ink: #92400E;
@@ -56,30 +58,30 @@
   --status-cancel-hover: #FECACA;
   --status-cancel-border: #DC2626;
 
-  /* Department-coded lab category tokens (3px accent, active tint, muted pill) */
-  --cat-doc-accent: #1D4ED8;
+  /* Category color coding (Document Print, Photo Batch, 3D Print, CNC Milling) */
+  --cat-doc-accent: #2563EB;
   --cat-doc-tint: #EFF6FF;
   --cat-doc-bg: #EFF6FF;
   --cat-doc-border: #BFDBFE;
-  --cat-doc-ink: #1E3A8A;
+  --cat-doc-ink: #1E40AF;
 
-  --cat-photo-accent: #B45309;
-  --cat-photo-tint: #FEFCE8;
-  --cat-photo-bg: #FEF7E0;
-  --cat-photo-border: #E5C97B;
-  --cat-photo-ink: #78350F;
+  --cat-photo-accent: #7C3AED;
+  --cat-photo-tint: #F5F3FF;
+  --cat-photo-bg: #F5F3FF;
+  --cat-photo-border: #DDD6FE;
+  --cat-photo-ink: #5B21B6;
 
-  --cat-3d-accent: #15803D;
-  --cat-3d-tint: #F0FDF4;
-  --cat-3d-bg: #ECFDF5;
-  --cat-3d-border: #A7F3D0;
-  --cat-3d-ink: #14532D;
+  --cat-3d-accent: #D97706;
+  --cat-3d-tint: #FFFBEB;
+  --cat-3d-bg: #FEF3C7;
+  --cat-3d-border: #FDE68A;
+  --cat-3d-ink: #92400E;
 
-  --cat-cnc-accent: #881337;
-  --cat-cnc-tint: #FDF2F4;
-  --cat-cnc-bg: #FDF2F4;
-  --cat-cnc-border: #F2B8C6;
-  --cat-cnc-ink: #881337;
+  --cat-cnc-accent: #059669;
+  --cat-cnc-tint: #ECFDF5;
+  --cat-cnc-bg: #ECFDF5;
+  --cat-cnc-border: #A7F3D0;
+  --cat-cnc-ink: #065F46;
 
   --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;

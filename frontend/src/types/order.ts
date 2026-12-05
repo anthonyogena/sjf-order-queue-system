@@ -2,7 +2,14 @@ export type OrderStatus =
   | 'PENDING'
   | 'IN_PROGRESS'
   | 'COMPLETED'
+  | 'PICKED_UP'
   | 'CANCELLED'
+
+export type ApiJobCategory =
+  | 'DOCUMENT_PRINT'
+  | 'PHOTO_BATCH'
+  | 'THREE_D_PRINT'
+  | 'CNC_MILLING'
 
 export interface Order {
   id: number
@@ -13,6 +20,17 @@ export interface Order {
   createdAt: string
   startedAt: string | null
   completedAt: string | null
+  startedBy?: string | null
+  completedBy?: string | null
+  cancelledBy?: string | null
+  category?: ApiJobCategory | null
+  specsSummary?: string | null
+  price?: number | null
+  batchCode?: string | null
+  originalFileName?: string | null
+  hasFile?: boolean
+  pickedUpAt?: string | null
+  pickedUpBy?: string | null
   waitingSeconds: number
   priorityScore: number
 }
@@ -21,6 +39,33 @@ export interface CreateOrderRequest {
   customerName: string
   orderItems: string[]
   estimatedPrepTime: number
+}
+
+export interface CheckoutItemPayload {
+  title: string
+  category: ApiJobCategory
+  specsSummary: string
+  estimatedPrepTime: number
+  price: number
+  fileIndex: number | null
+}
+
+export interface CheckoutRequestPayload {
+  customerName: string
+  items: CheckoutItemPayload[]
+}
+
+export interface CheckoutTicket {
+  order: Order
+  queuePosition: number
+}
+
+export interface CheckoutResponse {
+  batchCode: string
+  customerName: string
+  totalPrice: number
+  totalEstimatedMinutes: number
+  tickets: CheckoutTicket[]
 }
 
 export interface QueueMetrics {
@@ -37,4 +82,21 @@ export interface ApiErrorPayload {
   error: string
   message: string
   path: string
+}
+
+export interface StaffLoginRequest {
+  staffId: string
+  passcode: string
+}
+
+export interface StaffLoginResponse {
+  token: string
+  staffId: string
+  role: string
+}
+
+export interface StaffSession {
+  token: string
+  staffId: string
+  role: string
 }

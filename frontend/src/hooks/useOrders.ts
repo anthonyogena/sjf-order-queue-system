@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query'
 import {
   cancelOrder,
+  checkoutOrders,
   completeOrder,
   createOrder,
   getOrderQueue,
@@ -15,6 +16,8 @@ import {
 } from '../api/orders'
 import type { ApiError } from '../api/orders'
 import type {
+  CheckoutRequestPayload,
+  CheckoutResponse,
   CreateOrderRequest,
   Order,
   OrderStatus,
@@ -91,6 +94,22 @@ export function useCreateOrder() {
 
   return useMutation<Order, ApiError | Error, CreateOrderRequest>({
     mutationFn: createOrder,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orderKeys.all })
+    },
+  })
+}
+
+export interface CheckoutMutationVariables {
+  payload: CheckoutRequestPayload
+  files: File[]
+}
+
+export function useCheckoutOrders() {
+  const queryClient = useQueryClient()
+
+  return useMutation<CheckoutResponse, ApiError | Error, CheckoutMutationVariables>({
+    mutationFn: ({ payload, files }) => checkoutOrders(payload, files),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderKeys.all })
     },

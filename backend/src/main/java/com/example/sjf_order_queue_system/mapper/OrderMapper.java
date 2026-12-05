@@ -29,6 +29,8 @@ public class OrderMapper {
     public OrderResponse mapToOrderResponse(Order order, long waitingSeconds, double priorityScore) {
         double roundedScore = Math.round(priorityScore * 100.0) / 100.0;
 
+        boolean hasFile = order.getStoredFilePath() != null && !order.getStoredFilePath().isBlank();
+
         return new OrderResponse(
                 order.getId(),
                 order.getCustomerName(),
@@ -38,6 +40,17 @@ public class OrderMapper {
                 order.getCreatedAt(),
                 order.getStartedAt(),
                 order.getCompletedAt(),
+                order.getStartedBy(),
+                order.getCompletedBy(),
+                order.getCancelledBy(),
+                order.getCategory(),
+                order.getSpecsSummary(),
+                order.getPrice(),
+                order.getBatchCode(),
+                order.getOriginalFileName(),
+                hasFile,
+                order.getPickedUpAt(),
+                order.getPickedUpBy(),
                 waitingSeconds,
                 roundedScore
         );

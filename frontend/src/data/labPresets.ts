@@ -1,8 +1,10 @@
-export type JobCategory =
-  | 'Document Print'
-  | 'Photo Batch'
-  | '3D Print'
-  | 'CNC Milling'
+import {
+  calculateJobEstimate,
+  type JobCategory,
+  type JobSpecs,
+} from '../utils/pricing'
+
+export type { JobCategory }
 
 export type CategoryFilter = 'All Jobs' | JobCategory
 
@@ -11,7 +13,10 @@ export interface ServicePreset {
   name: string
   category: JobCategory
   burstMinutes: number
+  basePricePhp: number
+  rateLabel: string
   description: string
+  defaultSpecs: JobSpecs
 }
 
 export interface BatchItem {
@@ -97,61 +102,109 @@ export const CATEGORY_GUIDANCE: Record<
     suggestedMinutes: 5,
   },
   'Photo Batch': {
-    acceptedFiles: '.png, .jpg, .tiff',
-    durationGuide: '3 min per 4×6 proof batch; 10 min for posters',
+    acceptedFiles: '.png, .jpg, .jpeg',
+    durationGuide: '3 min per 4×6 proof batch; 10 min for A4 sheets',
     placeholderFile: 'studio_proofs_4x6.png',
     suggestedMinutes: 3,
   },
   '3D Print': {
     acceptedFiles: '.stl, .3mf, .obj',
-    durationGuide: '15–60 min for small brackets; 90–180 min for large parts',
+    durationGuide: '15–60 min for small brackets; 90+ min for large parts',
     placeholderFile: 'gear_mount_v2.stl',
     suggestedMinutes: 45,
   },
   'CNC Milling': {
-    acceptedFiles: '.step, .nc, .dxf',
-    durationGuide: '45–120 min depending on stock passes & deburring',
-    placeholderFile: 'aluminum_bracket_6061.step',
+    acceptedFiles: '.gcode, .dxf, .step',
+    durationGuide: '25–90 min depending on stock material & toolpath pass',
+    placeholderFile: 'aluminum_bracket_6061.dxf',
     suggestedMinutes: 90,
   },
 }
 
+function buildPreset(
+  id: string,
+  name: string,
+  rateLabel: string,
+  description: string,
+  defaultSpecs: JobSpecs,
+): ServicePreset {
+  const estimate = calculateJobEstimate(defaultSpecs)
+  return {
+    id,
+    name,
+    category: defaultSpecs.category,
+    burstMinutes: estimate.burstMinutes,
+    basePricePhp: estimate.pricePhp,
+    rateLabel,
+    description,
+    defaultSpecs,
+  }
+}
+
 export const LAB_PRESETS: readonly ServicePreset[] = [
-  {
-    id: 'standard-lab-sheet',
-    name: 'Standard Lab Sheet (1-5 pages)',
-    category: 'Document Print',
-    burstMinutes: 1,
-    description: 'Single- or double-sided laser print on standard 80gsm paper.',
-  },
-  {
-    id: 'photo-print-batch',
-    name: 'Photo Print Batch (4x6)',
-    category: 'Photo Batch',
-    burstMinutes: 3,
-    description: 'Glossy 4x6 lab photo proofs on archival inkjet stock.',
-  },
-  {
-    id: 'thesis-binding-print',
-    name: 'Thesis Binding & Print',
-    category: 'Document Print',
-    burstMinutes: 15,
-    description: 'Full-color manuscript run with thermal or spiral binding.',
-  },
-  {
-    id: 'pla-prototype-3d',
-    name: 'PLA Prototype 3D Print',
-    category: '3D Print',
-    burstMinutes: 45,
-    description: 'Standard 0.2mm layer PLA filament fabrication bed slot.',
-  },
-  {
-    id: 'cnc-aluminum-bracket',
-    name: 'CNC Aluminum Bracket',
-    category: 'CNC Milling',
-    burstMinutes: 90,
-    description: '3-axis 6061 aluminum stock milling and deburring pass.',
-  },
+  buildPreset(
+    'standard-lab-sheet',
+    'Standard Lab Sheet (1–5 pages)',
+    '₱3/pg B&W · ₱10/pg Color',
+    'Laser document print on A4, Short, or Long bond paper.',
+    {
+      category: 'Document Print',
+      pages: 5,
+      copies: 1,
+      colorMode: 'BW',
+      paperSize: 'A4',
+      duplex: false,
+    },
+  ),
+  buildPreset(
+    'photo-print-batch',
+    'Photo Print Batch (4×6)',
+    '₱15 (4×6) · ₱25 (5×7) · ₱45 (A4)',
+    'Glossy or matte archival inkjet photo proof batch.',
+    {
+      category: 'Photo Batch',
+      photoSize: '4x6',
+      quantity: 4,
+      finish: 'GLOSSY',
+    },
+  ),
+  buildPreset(
+    'thesis-binding-print',
+    'Thesis Colored Print Run',
+    '₱10/pg Color · Duplex Ready',
+    'Full-color academic manuscript run with double-sided option.',
+    {
+      category: 'Document Print',
+      pages: 40,
+      copies: 1,
+      colorMode: 'COLOR',
+      paperSize: 'A4',
+      duplex: true,
+    },
+  ),
+  buildPreset(
+    'pla-prototype-3d',
+    'PLA Prototype 3D Print',
+    '₱50 setup + ₱8–₱12/g',
+    'Standard 0.20mm filament fabrication bed slot (PLA, PETG, or ABS).',
+    {
+      category: '3D Print',
+      material: 'PLA',
+      filamentGrams: 45,
+      quality: 'STANDARD',
+    },
+  ),
+  buildPreset(
+    'cnc-aluminum-bracket',
+    'CNC Aluminum Bracket',
+    '₱120–₱280 base × complexity',
+    '3-axis stock milling for Acrylic, Plywood, or 6061 Aluminum.',
+    {
+      category: 'CNC Milling',
+      stockMaterial: 'ALUMINUM',
+      complexity: '3D_RELIEF',
+    },
+  ),
 ]
 
 export function formatBatchItemLabel(
