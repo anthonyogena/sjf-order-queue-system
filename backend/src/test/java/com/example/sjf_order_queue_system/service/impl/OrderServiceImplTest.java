@@ -60,13 +60,13 @@ class OrderServiceImplTest {
 
         Order longOrder = Order.builder()
                 .id(1L).customerName("Alice")
-                .orderItems(List.of("1x Ribeye Steak", "1x Mashed Potatoes"))
+                .orderItems(List.of("1x PLA Prototype Bracket (3D Print)", "1x Lab Handout.pdf (Document Print)"))
                 .estimatedPrepTime(15)
                 .status(OrderStatus.PENDING).createdAt(now).build();
 
         Order shortOrder = Order.builder()
                 .id(2L).customerName("Bob")
-                .orderItems(List.of("1x Iced Latte"))
+                .orderItems(List.of("1x Glossy Photo Batch (Photo Batch)"))
                 .estimatedPrepTime(3)
                 .status(OrderStatus.PENDING).createdAt(now).build();
 
@@ -142,7 +142,7 @@ class OrderServiceImplTest {
     void startOrder_ThrowsConflict_WhenOrderIsAlreadyInProgress() {
         Order inProgressOrder = Order.builder()
                 .id(1L).customerName("Alice")
-                .orderItems(List.of("1x Club Sandwich"))
+                .orderItems(List.of("1x Aluminum Bracket (CNC Milling)"))
                 .estimatedPrepTime(5)
                 .status(OrderStatus.IN_PROGRESS).createdAt(LocalDateTime.now(fixedClock)).build();
 
@@ -162,7 +162,7 @@ class OrderServiceImplTest {
     void createOrder_TrimsFieldsAndSetsPending() {
         OrderRequest request = new OrderRequest(
                 "  Juan Dela Cruz  ",
-                List.of("  2x Iced Latte  ", " 1x Pasta "),
+                List.of("  2x Lab Report.pdf (Document Print)  ", " 1x Photo Proofs (Photo Batch) "),
                 4
         );
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
@@ -175,7 +175,7 @@ class OrderServiceImplTest {
 
         assertEquals(10L, response.id());
         assertEquals("Juan Dela Cruz", response.customerName());
-        assertEquals(List.of("2x Iced Latte", "1x Pasta"), response.orderItems());
+        assertEquals(List.of("2x Lab Report.pdf (Document Print)", "1x Photo Proofs (Photo Batch)"), response.orderItems());
         assertEquals(OrderStatus.PENDING, response.status());
         assertEquals(4.0, response.priorityScore());
     }
@@ -184,7 +184,7 @@ class OrderServiceImplTest {
     void cancelOrder_SetsStatusCancelled_WhenOrderIsPending() {
         Order pending = Order.builder()
                 .id(5L).customerName("Ana")
-                .orderItems(List.of("1x Tea"))
+                .orderItems(List.of("1x Handout.pdf (Document Print)"))
                 .estimatedPrepTime(2)
                 .status(OrderStatus.PENDING)
                 .createdAt(LocalDateTime.now(fixedClock))
@@ -202,7 +202,7 @@ class OrderServiceImplTest {
     void cancelOrder_ThrowsConflict_WhenOrderIsNotPending() {
         Order inProgress = Order.builder()
                 .id(1L).customerName("Alice")
-                .orderItems(List.of("1x Club Sandwich"))
+                .orderItems(List.of("1x Aluminum Bracket (CNC Milling)"))
                 .estimatedPrepTime(5)
                 .status(OrderStatus.IN_PROGRESS)
                 .createdAt(LocalDateTime.now(fixedClock))
@@ -223,7 +223,7 @@ class OrderServiceImplTest {
     void completeOrder_ThrowsConflict_WhenOrderIsCancelled() {
         Order cancelled = Order.builder()
                 .id(3L).customerName("Ben")
-                .orderItems(List.of("1x Soup"))
+                .orderItems(List.of("1x Gear Mount (3D Print)"))
                 .estimatedPrepTime(6)
                 .status(OrderStatus.CANCELLED)
                 .createdAt(LocalDateTime.now(fixedClock))
@@ -414,5 +414,37 @@ class OrderServiceImplTest {
         assertEquals(780.0, metrics.averageTurnaroundTimeSeconds(), 0.001);
         assertEquals(new BigDecimal("150.00"), metrics.collectedRevenuePhp());
         assertEquals(new BigDecimal("200.00"), metrics.totalRevenuePhp());
+    }
+
+    @Test
+    void pickupOrder_HandlesLegacyOrderWithNullOptionalFieldsAndNullStaffId() {
+        LocalDateTime now = LocalDateTime.now(fixedClock);
+        Order legacyCompleted = Order.builder()
+                .id(44L)
+                .customerName("Legacy Student")
+                .orderItems(null)
+                .estimatedPrepTime(5)
+                .status(OrderStatus.COMPLETED)
+                .createdAt(now.minusMinutes(12))
+                .startedAt(now.minusMinutes(10))
+                .completedAt(now.minusMinutes(5))
+                .price(null)
+                .category(null)
+                .specsSummary(null)
+                .batchCode(null)
+                .originalFileName(null)
+                .storedFilePath(null)
+                .build();
+        when(orderRepository.findById(44L)).thenReturn(Optional.of(legacyCompleted));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OrderResponse response = orderService.pickupOrder(44L, null);
+
+        assertEquals(OrderStatus.PICKED_UP, response.status());
+        assertNull(response.price());
+        assertNull(response.category());
+        assertNull(response.pickedUpBy());
+        assertEquals(List.of(), response.orderItems());
+        assertFalse(response.hasFile());
     }
 }

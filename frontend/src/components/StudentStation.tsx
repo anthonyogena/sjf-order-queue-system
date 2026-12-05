@@ -10,6 +10,7 @@ import {
   fromApiCategory,
   getDefaultSpecsForCategory,
   type CartItem,
+  type CustomJobData,
   type JobSpecs,
 } from '../utils/pricing'
 import {
@@ -21,7 +22,6 @@ import {
 } from '../utils/storage'
 import { CheckoutCartPanel } from './CheckoutCartPanel'
 import { ClaimStubModal } from './ClaimStubModal'
-import { CustomJobEntry } from './CustomJobEntry'
 import {
   JobConfigDrawer,
   type JobConfigDrawerDraft,
@@ -57,14 +57,23 @@ export function StudentStation() {
     saveSubmittedTickets(submittedTickets)
   }, [submittedTickets])
 
-  const totalDurationMinutes = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.burstMinutes, 0),
+  const quotedItems = useMemo(
+    () => cartItems.filter((item) => !item.customJob),
+    [cartItems],
+  )
+  const hasPendingQuote = useMemo(
+    () => cartItems.some((item) => Boolean(item.customJob)),
     [cartItems],
   )
 
+  const totalDurationMinutes = useMemo(
+    () => quotedItems.reduce((sum, item) => sum + item.burstMinutes, 0),
+    [quotedItems],
+  )
+
   const totalPricePhp = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.pricePhp, 0),
-    [cartItems],
+    () => quotedItems.reduce((sum, item) => sum + item.pricePhp, 0),
+    [quotedItems],
   )
 
   const openDrawer = useCallback((draft: JobConfigDrawerDraft) => {
@@ -79,8 +88,11 @@ export function StudentStation() {
     (preset: ServicePreset) => {
       openDrawer({
         mode: 'add',
+        isCustomRequest: false,
         title: preset.name,
         specs: { ...preset.defaultSpecs },
+        notes: '',
+        customJob: null,
         file: null,
         fileName: null,
       })
@@ -88,25 +100,18 @@ export function StudentStation() {
     [openDrawer],
   )
 
-  const handleOpenWithFile = useCallback(
-    (file: File, detectedCategory: JobCategory) => {
+  const handleOpenCustomJob = useCallback(
+    (defaultCategory?: JobCategory) => {
+      const category = defaultCategory ?? 'CNC Milling'
       openDrawer({
         mode: 'add',
-        title: file.name,
-        specs: getDefaultSpecsForCategory(detectedCategory),
-        file,
-        fileName: file.name,
-      })
-    },
-    [openDrawer],
-  )
-
-  const handleOpenCustomCategory = useCallback(
-    (category: JobCategory) => {
-      openDrawer({
-        mode: 'add',
-        title: `Custom ${category}`,
+        isCustomRequest: true,
+        title: '',
         specs: getDefaultSpecsForCategory(category),
+        notes: '',
+        customJob: {
+          specsText: '',
+        },
         file: null,
         fileName: null,
       })
@@ -118,9 +123,12 @@ export function StudentStation() {
     (item: CartItem) => {
       openDrawer({
         mode: 'edit',
+        isCustomRequest: Boolean(item.customJob),
         editingItemId: item.id,
         title: item.title,
         specs: { ...item.specs },
+        notes: item.notes,
+        customJob: item.customJob ? { ...item.customJob } : null,
         file: item.file,
         fileName: item.fileName,
       })
@@ -133,6 +141,8 @@ export function StudentStation() {
       editingItemId?: string
       title: string
       specs: JobSpecs
+      notes: string
+      customJob?: CustomJobData | null
       burstMinutes: number
       pricePhp: number
       specsSummary: string
@@ -147,6 +157,8 @@ export function StudentStation() {
                   ...item,
                   title: result.title,
                   specs: result.specs,
+                  notes: result.notes,
+                  customJob: result.customJob ?? null,
                   burstMinutes: result.burstMinutes,
                   pricePhp: result.pricePhp,
                   specsSummary: result.specsSummary,
@@ -162,6 +174,8 @@ export function StudentStation() {
           id: `job-${Date.now()}-${itemCounterRef.current}`,
           title: result.title,
           specs: result.specs,
+          notes: result.notes,
+          customJob: result.customJob ?? null,
           burstMinutes: result.burstMinutes,
           pricePhp: result.pricePhp,
           specsSummary: result.specsSummary,
@@ -223,27 +237,23 @@ export function StudentStation() {
   return (
     <main
       id="main-content"
-      className={`mx-auto flex max-w-[1440px] flex-col gap-3.5 px-4 py-3.5 sm:px-6 ${
+      className={`mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-4 sm:px-6 ${
         cartItems.length > 0 ? 'pb-28 lg:pb-4' : ''
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)] sm:text-xl">
-          PrintForge Self-Service Kiosk
+          Print &amp; Fabrication Order Desk
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="flex min-w-0 flex-col gap-3.5">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="flex h-full min-w-0 flex-col gap-3.5">
           <ServicePresetGrid
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}
             onConfigurePreset={handleConfigurePreset}
-          />
-
-          <CustomJobEntry
-            onOpenWithFile={handleOpenWithFile}
-            onOpenCustomCategory={handleOpenCustomCategory}
+            onOpenCustomJob={handleOpenCustomJob}
           />
         </div>
 
@@ -272,7 +282,11 @@ export function StudentStation() {
                 cart
               </p>
               <p className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
-                {totalDurationMinutes} min · {formatPhp(totalPricePhp)}
+                {hasPendingQuote
+                  ? quotedItems.length > 0
+                    ? `${totalDurationMinutes} min + TBD · ${formatPhp(totalPricePhp)} + TBD`
+                    : 'Staff Review · ₱ TBD'
+                  : `${totalDurationMinutes} min · ${formatPhp(totalPricePhp)}`}
               </p>
             </div>
             <button

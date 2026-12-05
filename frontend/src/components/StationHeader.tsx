@@ -41,7 +41,7 @@ export function StationHeader({
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, '/')}
-          aria-label="PrintForge Self-Service Kiosk"
+          aria-label="PrintForge Print & Fabrication Order Desk"
           className="touch-target inline-flex min-w-0 items-center rounded py-1 no-underline transition-opacity hover:opacity-90"
         >
           <PrintForgeBrand variant="lockup" size="sm" />
@@ -63,7 +63,7 @@ export function StationHeader({
                     className="size-3.5 shrink-0 text-[var(--brand-amber)]"
                     aria-hidden="true"
                   />
-                  <span>Kiosk</span>
+                  <span>Order Desk</span>
                 </a>
               </li>
             ) : null}

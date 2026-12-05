@@ -1,5 +1,12 @@
 import type { JobCategory } from '../data/labPresets'
-import { calculateJobEstimate, type CartItem, type JobSpecs } from './pricing'
+import {
+  CUSTOM_REQUEST_DEFAULT_BURST_MINUTES,
+  calculateJobEstimate,
+  formatCustomSpecsSummary,
+  type CartItem,
+  type CustomJobData,
+  type JobSpecs,
+} from './pricing'
 
 export interface SubmittedTicketRecord {
   id: number
@@ -15,6 +22,8 @@ interface StoredCartItem {
   id: string
   title: string
   specs: JobSpecs
+  notes?: string
+  customJob?: CustomJobData | null
   fileName: string | null
 }
 
@@ -43,6 +52,13 @@ function isValidSpecs(specs: unknown): specs is JobSpecs {
   )
 }
 
+function isValidCustomJob(value: unknown): value is CustomJobData {
+  if (!isRecord(value)) {
+    return false
+  }
+  return typeof value.specsText === 'string'
+}
+
 function restoreCartItem(entry: unknown): CartItem | null {
   if (
     !isRecord(entry) ||
@@ -52,11 +68,31 @@ function restoreCartItem(entry: unknown): CartItem | null {
   ) {
     return null
   }
-  const estimate = calculateJobEstimate(entry.specs)
+  const notes = typeof entry.notes === 'string' ? entry.notes : ''
+  const customJob = isValidCustomJob(entry.customJob)
+    ? { specsText: entry.customJob.specsText }
+    : null
+  if (customJob) {
+    return {
+      id: entry.id,
+      title: entry.title,
+      specs: entry.specs,
+      notes,
+      customJob,
+      burstMinutes: CUSTOM_REQUEST_DEFAULT_BURST_MINUTES,
+      pricePhp: 0,
+      specsSummary: formatCustomSpecsSummary(customJob.specsText),
+      file: null,
+      fileName: typeof entry.fileName === 'string' ? entry.fileName : null,
+    }
+  }
+  const estimate = calculateJobEstimate(entry.specs, notes)
   return {
     id: entry.id,
     title: entry.title,
     specs: entry.specs,
+    notes,
+    customJob: null,
     burstMinutes: estimate.burstMinutes,
     pricePhp: estimate.pricePhp,
     specsSummary: estimate.specsSummary,
@@ -98,6 +134,8 @@ export function saveCartDraft(draft: CartDraftState): void {
       id: item.id,
       title: item.title,
       specs: item.specs,
+      notes: item.notes,
+      customJob: item.customJob ?? null,
       fileName: item.fileName,
     }))
     window.localStorage.setItem(

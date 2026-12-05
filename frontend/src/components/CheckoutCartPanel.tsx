@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Clock,
   Loader2,
   Paperclip,
   ShoppingCart,
@@ -38,13 +39,22 @@ export function CheckoutCartPanel({
 
   const checkoutMutation = useCheckoutOrders()
 
-  const totalDurationMinutes = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.burstMinutes, 0),
+  const quotedItems = useMemo(
+    () => cartItems.filter((item) => !item.customJob),
     [cartItems],
   )
-  const totalPricePhp = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.pricePhp, 0),
+  const hasPendingQuote = useMemo(
+    () => cartItems.some((item) => Boolean(item.customJob)),
     [cartItems],
+  )
+
+  const totalDurationMinutes = useMemo(
+    () => quotedItems.reduce((sum, item) => sum + item.burstMinutes, 0),
+    [quotedItems],
+  )
+  const totalPricePhp = useMemo(
+    () => quotedItems.reduce((sum, item) => sum + item.pricePhp, 0),
+    [quotedItems],
   )
 
   const isEmpty = cartItems.length === 0
@@ -102,9 +112,9 @@ export function CheckoutCartPanel({
     <section
       id="checkout-cart"
       aria-labelledby="checkout-cart-heading"
-      className="min-w-0 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:sticky lg:top-4 lg:self-start"
+      className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <ShoppingCart
             className="size-4 text-[var(--brand-amber)]"
@@ -122,20 +132,20 @@ export function CheckoutCartPanel({
         </span>
       </div>
 
-      <div className="p-3.5">
+      <div className="flex flex-1 flex-col p-4">
         <form
           noValidate
           onSubmit={(e) => {
             void handleSubmit(e)
           }}
           aria-labelledby="checkout-cart-heading"
-          className="flex flex-col gap-3"
+          className="flex flex-1 flex-col gap-3"
         >
           {cartItems.length > 0 ? (
             <ul
               role="list"
               aria-label="Checkout cart items"
-              className="m-0 flex max-h-[38dvh] list-none flex-col divide-y divide-[var(--border-hairline)] overflow-y-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0"
+              className="m-0 flex min-h-[180px] flex-1 list-none flex-col divide-y divide-[var(--border-hairline)] overflow-y-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-0"
             >
               {cartItems.map((item) => (
                 <li
@@ -168,18 +178,33 @@ export function CheckoutCartPanel({
                     <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)] wrap-anywhere">
                       {item.specsSummary}
                     </p>
-                    <div className="mt-1 flex items-center gap-2 font-mono text-[11px] font-semibold tabular-nums">
-                      <span className="text-[var(--ink-primary)]">
-                        {item.burstMinutes} min
-                      </span>
-                      <span className="text-[var(--ink-muted)]">·</span>
-                      <span className="text-[var(--brand-amber)]">
-                        {formatPhp(item.pricePhp)}
-                      </span>
-                      <span className="ml-auto font-sans text-[10px] font-medium text-[var(--ink-muted)] underline">
-                        Edit specs
-                      </span>
-                    </div>
+                    {item.customJob ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-950">
+                          <Clock className="size-2.5 shrink-0" aria-hidden="true" />
+                          <span>Quote &amp; Duration Pending Staff Review</span>
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold text-[var(--brand-amber)]">
+                          ₱ TBD — Quoted by lab staff before production
+                        </span>
+                        <span className="ml-auto font-sans text-[10px] font-medium text-[var(--ink-muted)] underline">
+                          Edit specs
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="mt-1 flex items-center gap-2 font-mono text-[11px] font-semibold tabular-nums">
+                        <span className="text-[var(--ink-primary)]">
+                          {item.burstMinutes} min
+                        </span>
+                        <span className="text-[var(--ink-muted)]">·</span>
+                        <span className="text-[var(--brand-amber)]">
+                          {formatPhp(item.pricePhp)}
+                        </span>
+                        <span className="ml-auto font-sans text-[10px] font-medium text-[var(--ink-muted)] underline">
+                          Edit specs
+                        </span>
+                      </div>
+                    )}
                   </button>
 
                   <button
@@ -194,10 +219,12 @@ export function CheckoutCartPanel({
               ))}
             </ul>
           ) : (
-            <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-6 text-center text-xs text-[var(--ink-muted)]">
-              Your checkout cart is empty. Click{' '}
-              <strong>Configure &amp; Add</strong> on any service or drop a file
-              to build your job.
+            <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-8 text-center text-xs leading-relaxed text-[var(--ink-muted)]">
+              <span>
+                Your checkout cart is empty. Click{' '}
+                <strong>Configure &amp; Add</strong> on any service or{' '}
+                <strong>Request Custom Job</strong> to build your order.
+              </span>
             </div>
           )}
 
@@ -222,7 +249,11 @@ export function CheckoutCartPanel({
                 Total Est. Duration
               </span>
               <span className="font-mono text-sm font-semibold tabular-nums text-[var(--ink-primary)]">
-                {totalDurationMinutes} min
+                {hasPendingQuote
+                  ? quotedItems.length > 0
+                    ? `${totalDurationMinutes} min + TBD`
+                    : 'TBD (Staff Review)'
+                  : `${totalDurationMinutes} min`}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -230,7 +261,11 @@ export function CheckoutCartPanel({
                 Total Payable
               </span>
               <span className="font-mono text-base font-bold tabular-nums text-[var(--brand-amber)]">
-                {formatPhp(totalPricePhp)}
+                {hasPendingQuote
+                  ? quotedItems.length > 0
+                    ? `${formatPhp(totalPricePhp)} + TBD`
+                    : '₱ TBD'
+                  : formatPhp(totalPricePhp)}
               </span>
             </div>
           </div>

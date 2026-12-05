@@ -1,10 +1,11 @@
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   CATEGORY_FILTERS,
   CATEGORY_THEME,
   LAB_PRESETS,
   type CategoryFilter,
+  type JobCategory,
   type ServicePreset,
 } from '../data/labPresets'
 import { formatPhp } from '../utils/formatters'
@@ -14,6 +15,7 @@ interface ServicePresetGridProps {
   activeCategory: CategoryFilter
   onCategoryChange: (category: CategoryFilter) => void
   onConfigurePreset: (preset: ServicePreset) => void
+  onOpenCustomJob: (defaultCategory?: JobCategory) => void
 }
 
 function toTabSlug(category: CategoryFilter): string {
@@ -24,6 +26,7 @@ export function ServicePresetGrid({
   activeCategory,
   onCategoryChange,
   onConfigurePreset,
+  onOpenCustomJob,
 }: ServicePresetGridProps) {
   const baseId = useId()
   const panelId = `${baseId}-preset-panel`
@@ -95,13 +98,15 @@ export function ServicePresetGrid({
   )
 
   const activeTabId = `${baseId}-tab-${toTabSlug(activeCategory)}`
+  const customDefaultCategory =
+    activeCategory === 'All Jobs' ? undefined : activeCategory
 
   return (
     <section
       aria-labelledby="preset-catalog-heading"
-      className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
+      className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-2.5">
         <h2
           id="preset-catalog-heading"
           className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
@@ -109,8 +114,7 @@ export function ServicePresetGrid({
           PrintForge Fabrication &amp; Print Services
         </h2>
         <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
-          {visiblePresets.length}{' '}
-          {visiblePresets.length === 1 ? 'service' : 'services'}
+          {visiblePresets.length + 1} options
         </span>
       </div>
 
@@ -165,13 +169,13 @@ export function ServicePresetGrid({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 p-3">
+      <div className="flex flex-1 flex-col p-4">
         <div
           id={panelId}
           role="tabpanel"
           aria-labelledby={activeTabId}
           tabIndex={0}
-          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
         >
           {visiblePresets.map((preset) => {
             const theme = CATEGORY_THEME[preset.category]
@@ -179,9 +183,9 @@ export function ServicePresetGrid({
             return (
               <article
                 key={preset.id}
-                className={`flex min-w-0 flex-col justify-between gap-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3 transition-colors hover:border-[var(--border-control)] ${theme.leftAccentClass}`}
+                className={`flex min-h-[228px] min-w-0 flex-col justify-between gap-4 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-5 transition-colors hover:border-[var(--border-control)] ${theme.leftAccentClass}`}
               >
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <CategoryBadge category={preset.category} />
                     <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
@@ -189,16 +193,16 @@ export function ServicePresetGrid({
                     </span>
                   </div>
 
-                  <h3 className="text-[13px] font-semibold leading-snug text-[var(--ink-primary)]">
+                  <h3 className="text-sm font-semibold leading-snug text-[var(--ink-primary)]">
                     {preset.name}
                   </h3>
 
-                  <p className="text-xs leading-snug text-[var(--ink-muted)]">
+                  <p className="min-h-[3.75rem] text-xs leading-relaxed text-[var(--ink-muted)]">
                     {preset.description}
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-2">
+                <div className="flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-3">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-[11px] font-medium text-[var(--ink-muted)]">
                       {preset.rateLabel}
@@ -224,6 +228,51 @@ export function ServicePresetGrid({
               </article>
             )
           })}
+
+          {/* 6th Card: Custom Fabrication / Special Request */}
+          <article className="flex min-h-[228px] min-w-0 flex-col justify-between gap-4 rounded-md border-2 border-dashed border-[var(--brand-amber)] bg-amber-50/35 p-5 transition-colors hover:bg-amber-50/70">
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
+                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+                  <span>Custom Spec</span>
+                </span>
+                <span className="shrink-0 rounded border border-amber-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--ink-muted)]">
+                  Staff Review
+                </span>
+              </div>
+
+              <h3 className="text-sm font-semibold leading-snug text-[var(--ink-primary)]">
+                Custom Fabrication / Special Request
+              </h3>
+
+              <p className="min-h-[3.75rem] text-xs leading-relaxed text-[var(--ink-muted)]">
+                Hardbound theses, multi-part CAD assemblies, custom dimensions,
+                or special finishing with reference uploads (.svg, .zip, .step).
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2.5 border-t border-amber-200/80 pt-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+                  Quoted by lab staff
+                </span>
+                <span className="shrink-0 font-mono text-xs font-bold text-[var(--brand-amber)]">
+                  ₱ TBD
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenCustomJob(customDefaultCategory)}
+                aria-label="Request Custom Job"
+                className="touch-target inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--brand-amber)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-amber-hover)]"
+              >
+                <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Request Custom Job</span>
+              </button>
+            </div>
+          </article>
         </div>
       </div>
     </section>

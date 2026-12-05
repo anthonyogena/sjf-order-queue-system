@@ -197,4 +197,42 @@ class PickupAndArchiveMockMvcTest {
                 .andExpect(jsonPath("$.averageTurnaroundTimeSeconds").value(360.0))
                 .andExpect(jsonPath("$.collectedRevenuePhp").value(100.00));
     }
+
+    @Test
+    void pickup_SucceedsOnLegacyCompletedOrderWithNullOptionalColumns() throws Exception {
+        LocalDateTime now = LocalDateTime.ofInstant(fixedClock.instant(), ZoneOffset.UTC);
+
+        store.put(99L, Order.builder()
+                .id(99L)
+                .customerName("Station Guest")
+                .orderItems(List.of("Standard Lab Sheet (Document Print)"))
+                .estimatedPrepTime(1)
+                .status(OrderStatus.COMPLETED)
+                .createdAt(now.minusMinutes(8))
+                .startedAt(now.minusMinutes(7))
+                .completedAt(now.minusMinutes(6))
+                .price(null)
+                .category(null)
+                .specsSummary(null)
+                .batchCode(null)
+                .originalFileName(null)
+                .storedFilePath(null)
+                .startedBy(null)
+                .completedBy(null)
+                .build());
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/staff/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"staffId\":\"TECH-01\",\"passcode\":\"printforge-staff-2026\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String token = objectMapper.readTree(loginResult.getResponse().getContentAsString()).get("token").asText();
+
+        mockMvc.perform(patch("/api/orders/99/pickup").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(99))
+                .andExpect(jsonPath("$.status").value("PICKED_UP"))
+                .andExpect(jsonPath("$.pickedUpBy").value("TECH-01"))
+                .andExpect(jsonPath("$.price").doesNotExist());
+    }
 }

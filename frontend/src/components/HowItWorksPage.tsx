@@ -19,8 +19,9 @@ const CATEGORY_CARDS = [
     badgeBorder: 'var(--cat-doc-border)',
     badgeInk: 'var(--cat-doc-ink)',
     extensions: '.pdf, .docx',
-    burstRule: 'max(1, ceil((pages × copies) / (duplex ? 16 : 10))) min',
-    priceRule: '₱3/page B&W · ₱10/page Color',
+    turnaroundSummary:
+      'About 1 minute per 10 single-sided pages, or per 16 pages double-sided (minimum 1 minute).',
+    priceRule: '₱3 per page B&W · ₱10 per page Colored',
   },
   {
     name: 'Photo Batch',
@@ -29,8 +30,10 @@ const CATEGORY_CARDS = [
     badgeBorder: 'var(--cat-photo-border)',
     badgeInk: 'var(--cat-photo-ink)',
     extensions: '.png, .jpg, .jpeg',
-    burstRule: 'max(1, ceil(qty × (A4 ? 1.5 : 0.75))) min',
-    priceRule: '₱15 (4×6) · ₱25 (5×7) · ₱45 (A4)',
+    turnaroundSummary:
+      'Around 1 minute for standard photo and ID packages; slightly longer for full A4 prints.',
+    priceRule:
+      '1×1 ID (8 pcs) ₱20 · 2×2 ID (4 pcs) ₱25 · Passport (4 pcs) ₱30 · 4×6 ₱15 · 5×7 ₱25 · A4 ₱45',
   },
   {
     name: '3D Print',
@@ -39,8 +42,9 @@ const CATEGORY_CARDS = [
     badgeBorder: 'var(--cat-3d-border)',
     badgeInk: 'var(--cat-3d-ink)',
     extensions: '.stl, .3mf, .obj',
-    burstRule: 'max(5, ceil(grams × qualityFactor)) min',
-    priceRule: '₱50 setup + ₱8–₱12/g filament',
+    turnaroundSummary:
+      'Based on filament weight and layer quality (Draft runs faster, Fine takes extra detail passes; minimum 5 minutes).',
+    priceRule: '₱50 setup fee + ₱8/g PLA · ₱10/g PETG · ₱12/g ABS',
   },
   {
     name: 'CNC Milling',
@@ -49,24 +53,26 @@ const CATEGORY_CARDS = [
     badgeBorder: 'var(--cat-cnc-border)',
     badgeInk: 'var(--cat-cnc-ink)',
     extensions: '.gcode, .dxf, .step',
-    burstRule: '25–90 min by stock & 2D/3D pass',
-    priceRule: '₱120–₱280 base × complexity',
+    turnaroundSummary:
+      '25–50 minutes for Acrylic or Plywood; 45–90 minutes for 6061 Aluminum depending on 2D vs. 3D relief passes.',
+    priceRule:
+      '₱120 Acrylic · ₱150 Plywood · ₱280 Aluminum (1.5× for 3D relief milling)',
   },
 ] as const
 
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Configure & Submit at Kiosk',
+    title: 'Configure & Submit at Order Desk',
     detail:
-      'Attach your file and specs to compute Burst Time (BT) and price (₱). Mixed categories split into independent machine tickets so short jobs never wait behind long fabrications.',
+      'Attach your file and pick your specs to get an instant duration estimate and ₱ total. Mixed categories split into independent machine tickets so quick prints never wait behind long fabrications.',
     Icon: Layers,
   },
   {
     step: '02',
     title: 'Pure SJF Queue Ordering',
     detail:
-      'Pending tickets sort strictly by shortest Burst Time first. Equal durations break ties by earliest Arrival Time (FIFO), with zero dynamic aging.',
+      'Pending tickets sort strictly by shortest estimated run time first. Equal durations break ties by earliest arrival time, with zero artificial priority aging.',
     Icon: Clock,
   },
   {
@@ -80,7 +86,7 @@ const WORKFLOW_STEPS = [
     step: '04',
     title: 'Claim Stub & Counter Pickup',
     detail:
-      'Present your PrintForge claim stub when your ticket moves to Ready for Pickup, settle the ₱ balance, and collect your output.',
+      'Present your PrintForge claim stub when your order moves to Ready for Pickup, settle the ₱ balance, and collect your output.',
     Icon: CheckCircle2,
   },
 ] as const
@@ -107,7 +113,7 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
           className="touch-target inline-flex items-center gap-2 rounded-md border border-[var(--border-control)] bg-[var(--bg-panel)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-subtle)]"
         >
           <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
-          <span>Back to PrintForge Kiosk</span>
+          <span>Back to Order Desk</span>
         </button>
       </div>
 
@@ -149,7 +155,7 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
           id="burst-rates-heading"
           className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
         >
-          Burst Time &amp; Pricing Matrix by Machine Category
+          Turnaround Estimates &amp; Pricing by Machine Category
         </h2>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {CATEGORY_CARDS.map((card) => (
@@ -174,20 +180,20 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
                 </span>
               </div>
 
-              <div className="space-y-1 text-xs">
+              <div className="space-y-1.5 text-xs">
                 <div>
                   <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                    Burst Time (BT)
+                    Estimated Turnaround
                   </span>
-                  <p className="font-mono text-xs font-medium text-[var(--ink-primary)]">
-                    {card.burstRule}
+                  <p className="mt-0.5 leading-relaxed text-[var(--ink-primary)]">
+                    {card.turnaroundSummary}
                   </p>
                 </div>
                 <div className="border-t border-[var(--border-hairline)] pt-1.5">
                   <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                    Rate (₱)
+                    Rates (₱)
                   </span>
-                  <p className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
+                  <p className="mt-0.5 text-xs font-semibold leading-relaxed text-[var(--ink-primary)]">
                     {card.priceRule}
                   </p>
                 </div>
@@ -220,7 +226,7 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
               AT · Arrival Time
             </dt>
             <dd className="mt-1 text-xs text-[var(--ink-muted)]">
-              Timestamp when the ticket enters <code className="font-mono">PENDING</code>.
+              Timestamp when your order enters the waiting queue.
             </dd>
           </div>
           <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
@@ -235,16 +241,16 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
             <dt className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
               WT · Waiting Time
             </dt>
-            <dd className="mt-1 font-mono text-xs text-[var(--ink-muted)]">
-              startedAt − createdAt
+            <dd className="mt-1 text-xs text-[var(--ink-muted)]">
+              Time spent waiting in queue before a technician starts the job.
             </dd>
           </div>
           <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
             <dt className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
               TAT · Turnaround Time
             </dt>
-            <dd className="mt-1 font-mono text-xs text-[var(--ink-muted)]">
-              completedAt − createdAt
+            <dd className="mt-1 text-xs text-[var(--ink-muted)]">
+              Total elapsed time from order submission until machine completion.
             </dd>
           </div>
         </dl>

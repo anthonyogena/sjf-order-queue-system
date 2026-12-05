@@ -260,7 +260,7 @@ export function CompletedLane() {
     : sortedOrders.slice(0, DEFAULT_COMPLETED_LIMIT)
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-1 flex-col gap-3">
       {mutationError ? (
         <ErrorBanner
           message={mutationError}
@@ -297,12 +297,12 @@ export function CompletedLane() {
           ) : null}
         </>
       ) : !isQueryError ? (
-        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+        <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           Completed print, 3D printing, and CNC jobs ready for counter pickup
           will appear here.
         </div>
       ) : (
-        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+        <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           Waiting for connection to restore.
         </div>
       )}

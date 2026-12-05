@@ -69,8 +69,8 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
             </span>
           ) : null}
           {isMine ? (
-            <span className="rounded bg-[var(--accent-primary)] px-1.5 py-0.5 text-[11px] font-semibold text-white">
-              Your Ticket
+            <span className="rounded-full border border-[var(--brand-amber)] bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+              Your Order
             </span>
           ) : null}
         </div>
@@ -338,7 +338,7 @@ export function ReadOnlyLiveQueueTracker({
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="font-semibold text-[var(--ink-primary)]">
-              Your Tickets:
+              Your Orders:
             </span>
             <ul role="list" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
               {myTickets.map((ticket) => {
