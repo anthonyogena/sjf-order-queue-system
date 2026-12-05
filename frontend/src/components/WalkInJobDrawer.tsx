@@ -473,7 +473,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                   }`}
                 >
                   <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>Custom Quote (Staff Manual BT &amp; ₱)</span>
+                  <span>Custom Fabrication / Special Request</span>
                 </button>
               </div>
             </div>

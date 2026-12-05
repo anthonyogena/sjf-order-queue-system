@@ -301,7 +301,7 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
 
     await user.click(
       within(walkInDialog).getByRole('button', {
-        name: /Custom Quote \(Staff Manual BT & ₱\)/i,
+        name: /Custom Fabrication \/ Special Request/i,
       }),
     )
     const stationGroup = within(walkInDialog).getByRole('group', {
