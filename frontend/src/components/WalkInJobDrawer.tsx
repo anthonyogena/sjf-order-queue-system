@@ -3,7 +3,6 @@ import {
   FileUp,
   Loader2,
   Paperclip,
-  Sparkles,
   X,
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -287,11 +286,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               {isCustomQuote ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  <Sparkles
-                    className="size-3 shrink-0 text-amber-400"
-                    aria-hidden="true"
-                  />
+                <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                   <span>{specs.category} · Custom Quote</span>
                 </span>
               ) : (
@@ -392,18 +387,12 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                     setIsCustomQuote(true)
                     setValidationError(null)
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-2 text-center text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center justify-center rounded-md px-2.5 py-2 text-center text-xs font-semibold transition-colors ${
                     isCustomQuote
                       ? 'bg-slate-900 text-white shadow-xs ring-1 ring-amber-500/70'
                       : 'text-[var(--ink-muted)] hover:bg-[var(--bg-panel)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  <Sparkles
-                    className={`size-3.5 shrink-0 ${
-                      isCustomQuote ? 'text-amber-400' : 'text-amber-500'
-                    }`}
-                    aria-hidden="true"
-                  />
                   <span>Custom Fabrication / Special Request</span>
                 </button>
               </div>

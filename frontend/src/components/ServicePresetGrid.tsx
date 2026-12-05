@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Sparkles } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   CATEGORY_FILTERS,
@@ -233,8 +233,7 @@ export function ServicePresetGrid({
           <article className="flex min-h-[228px] min-w-0 flex-col justify-between gap-4 rounded-md border-2 border-dashed border-[var(--brand-amber)] bg-amber-50/35 p-5 transition-colors hover:bg-amber-50/70">
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
-                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
                   <span>Custom Spec</span>
                 </span>
                 <span className="shrink-0 rounded border border-amber-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--ink-muted)]">
@@ -266,9 +265,8 @@ export function ServicePresetGrid({
                 type="button"
                 onClick={() => onOpenCustomJob(customDefaultCategory)}
                 aria-label="Request Custom Job"
-                className="touch-target inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--brand-amber)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-amber-hover)]"
+                className="touch-target inline-flex w-full items-center justify-center rounded-md bg-[var(--brand-amber)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-amber-hover)]"
               >
-                <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>Request Custom Job</span>
               </button>
             </div>

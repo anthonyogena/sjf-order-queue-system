@@ -3,7 +3,6 @@ import {
   Clock,
   FileUp,
   Paperclip,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
@@ -271,11 +270,7 @@ export function JobConfigDrawer({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               {isCustomRequest ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  <Sparkles
-                    className="size-3 shrink-0 text-amber-400"
-                    aria-hidden="true"
-                  />
+                <span className="inline-flex items-center rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                   <span>{specs.category} · Custom Request</span>
                 </span>
               ) : (
