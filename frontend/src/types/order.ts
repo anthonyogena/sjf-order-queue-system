@@ -72,8 +72,13 @@ export interface QueueMetrics {
   pendingCount: number
   inProgressCount: number
   completedCount: number
+  pickedUpCount?: number
   averageWaitMinutes: number
   averageTurnaroundMinutes: number
+  averageWaitingTimeSeconds?: number
+  averageTurnaroundTimeSeconds?: number
+  collectedRevenuePhp?: number
+  totalRevenuePhp?: number
 }
 
 export interface ApiErrorPayload {

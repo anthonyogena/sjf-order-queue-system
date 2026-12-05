@@ -72,12 +72,18 @@ export function App() {
     }
   }, [navigate, route])
 
+  const isUnlockedStaffConsole = route === '/staff' && staffSession !== null
+
   let content = <StudentStation />
   if (route === '/how-it-works') {
     content = <HowItWorksPage onBackToKiosk={() => navigate('/')} />
   } else if (route === '/staff') {
     content = staffSession ? (
-      <OperatorDashboard />
+      <OperatorDashboard
+        staffId={staffSession.staffId}
+        onSignOut={handleSignOut}
+        onNavigateKiosk={() => navigate('/')}
+      />
     ) : (
       <StaffSignInPage
         onAuthenticated={handleAuthenticated}
@@ -96,12 +102,14 @@ export function App() {
         Skip to main content
       </a>
 
-      <StationHeader
-        currentPath={route}
-        onNavigate={navigate}
-        staffSession={staffSession}
-        onSignOut={handleSignOut}
-      />
+      {!isUnlockedStaffConsole ? (
+        <StationHeader
+          currentPath={route}
+          onNavigate={navigate}
+          staffSession={staffSession}
+          onSignOut={handleSignOut}
+        />
+      ) : null}
 
       {content}
     </div>

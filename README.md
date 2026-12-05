@@ -82,8 +82,10 @@ Base URL: `http://localhost:8080/api`
 | `GET` | `/orders/{id}/file` | Download uploaded job file (Staff Bearer auth required) |
 | `PATCH` | `/orders/{id}/start` | Transition `PENDING` → `IN_PROGRESS` (Staff Bearer auth required) |
 | `PATCH` | `/orders/{id}/complete` | Transition `IN_PROGRESS` → `COMPLETED` (Staff Bearer auth required) |
+| `PATCH` | `/orders/{id}/pickup` | Confirm counter pickup (`COMPLETED` → `PICKED_UP`, Staff Bearer auth required) |
 | `PATCH` | `/orders/{id}/cancel` | Cancel a `PENDING` job (`CANCELLED`, Staff Bearer auth required) |
-| `GET` | `/orders/metrics` | Queue counts plus average wait and turnaround minutes |
+| `GET` | `/orders/archive` | List `PICKED_UP` and `CANCELLED` orders sorted by most recent activity |
+| `GET` | `/orders/metrics` | Queue counts, OS wait/turnaround averages, and collected PHP (`₱`) revenue |
 
 ### Sample Payloads
 

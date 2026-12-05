@@ -24,13 +24,16 @@ import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -252,31 +255,98 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
+    public OrderResponse pickupOrder(Long id) {
+        return pickupOrder(id, null);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse pickupOrder(Long id, String staffId) {
+        Order order = findOrderOrThrow(id);
+        if (order.getStatus() != OrderStatus.COMPLETED) {
+            throw new IllegalStateException("Only COMPLETED orders can be marked as picked up.");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        order.setStatus(OrderStatus.PICKED_UP);
+        order.setPickedUpAt(clock.instant());
+        if (staffId != null && !staffId.isBlank()) {
+            order.setPickedUpBy(staffId.trim());
+        }
+        return buildOrderResponse(orderRepository.save(order), now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getArchivedOrders() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        ZoneId zone = clock.getZone();
+        return orderRepository.findByStatusIn(List.of(OrderStatus.PICKED_UP, OrderStatus.CANCELLED)).stream()
+                .sorted(Comparator
+                        .comparing((Order o) -> resolveActivityTimestamp(o, zone), Comparator.reverseOrder())
+                        .thenComparing(Order::getId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(order -> buildOrderResponse(order, now))
+                .toList();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public QueueMetricsResponse getMetrics() {
         long pending = orderRepository.countByStatus(OrderStatus.PENDING);
         long inProgress = orderRepository.countByStatus(OrderStatus.IN_PROGRESS);
         List<Order> completedOrders = orderRepository.findByStatus(OrderStatus.COMPLETED);
+        List<Order> pickedUpOrders = orderRepository.findByStatus(OrderStatus.PICKED_UP);
 
-        double avgWaitMinutes = completedOrders.stream()
+        List<Order> finishedOrders = new ArrayList<>(completedOrders.size() + pickedUpOrders.size());
+        finishedOrders.addAll(completedOrders);
+        finishedOrders.addAll(pickedUpOrders);
+
+        double avgWaitSeconds = finishedOrders.stream()
                 .filter(o -> o.getStartedAt() != null)
-                .mapToDouble(o -> ChronoUnit.SECONDS.between(o.getCreatedAt(), o.getStartedAt()) / 60.0)
+                .mapToLong(o -> Math.max(0L, ChronoUnit.SECONDS.between(o.getCreatedAt(), o.getStartedAt())))
                 .average()
                 .orElse(0.0);
 
-        double avgTurnaroundMinutes = completedOrders.stream()
+        double avgTurnaroundSeconds = finishedOrders.stream()
                 .filter(o -> o.getCompletedAt() != null)
-                .mapToDouble(o -> ChronoUnit.SECONDS.between(o.getCreatedAt(), o.getCompletedAt()) / 60.0)
+                .mapToLong(o -> Math.max(0L, ChronoUnit.SECONDS.between(o.getCreatedAt(), o.getCompletedAt())))
                 .average()
                 .orElse(0.0);
+
+        BigDecimal collectedRevenuePhp = pickedUpOrders.stream()
+                .map(Order::getPrice)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal totalRevenuePhp = finishedOrders.stream()
+                .map(Order::getPrice)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
 
         return new QueueMetricsResponse(
                 pending,
                 inProgress,
                 completedOrders.size(),
-                roundTwoDecimals(avgWaitMinutes),
-                roundTwoDecimals(avgTurnaroundMinutes)
+                pickedUpOrders.size(),
+                roundTwoDecimals(avgWaitSeconds / 60.0),
+                roundTwoDecimals(avgTurnaroundSeconds / 60.0),
+                roundTwoDecimals(avgWaitSeconds),
+                roundTwoDecimals(avgTurnaroundSeconds),
+                collectedRevenuePhp,
+                totalRevenuePhp
         );
+    }
+
+    private static Instant resolveActivityTimestamp(Order order, ZoneId zone) {
+        if (order.getPickedUpAt() != null) {
+            return order.getPickedUpAt();
+        }
+        LocalDateTime local = order.getCompletedAt() != null
+                ? order.getCompletedAt()
+                : (order.getStartedAt() != null ? order.getStartedAt() : order.getCreatedAt());
+        return local != null ? local.atZone(zone).toInstant() : Instant.EPOCH;
     }
 
     private static double roundTwoDecimals(double value) {

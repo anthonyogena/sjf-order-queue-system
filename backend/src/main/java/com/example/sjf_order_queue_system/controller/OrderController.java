@@ -117,6 +117,20 @@ public class OrderController {
         return ResponseEntity.ok(orderService.cancelOrder(id, staffId));
     }
 
+    @PatchMapping("/{id}/pickup")
+    @Operation(summary = "Confirm counter pickup for a COMPLETED order (Staff Bearer auth required)")
+    public ResponseEntity<OrderResponse> pickupOrder(
+            @PathVariable Long id,
+            @RequestAttribute(name = StaffAuthFilter.STAFF_ID_ATTRIBUTE, required = false) String staffId) {
+        return ResponseEntity.ok(orderService.pickupOrder(id, staffId));
+    }
+
+    @GetMapping("/archive")
+    @Operation(summary = "List PICKED_UP and CANCELLED orders sorted by most recent activity")
+    public ResponseEntity<List<OrderResponse>> getArchivedOrders() {
+        return ResponseEntity.ok(orderService.getArchivedOrders());
+    }
+
     @GetMapping("/metrics")
     @Operation(summary = "Get queue counts and average wait time metrics")
     public ResponseEntity<QueueMetricsResponse> getMetrics() {

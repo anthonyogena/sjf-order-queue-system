@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
-import { getApiErrorMessage, getOrderQueue } from '../api/orders'
+import {
+  downloadOrderFile,
+  getApiErrorMessage,
+  getOrderQueue,
+} from '../api/orders'
 import {
   orderKeys,
   useCancelOrder,
@@ -49,6 +53,7 @@ export function PendingQueueLane() {
   const [pendingActions, setPendingActions] = useState<
     Record<number, OrderTicketPendingAction>
   >({})
+  const [downloadingIds, setDownloadingIds] = useState<Record<number, true>>({})
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [confirmOutOfOrderId, setConfirmOutOfOrderId] = useState<number | null>(
@@ -162,6 +167,22 @@ export function PendingQueueLane() {
     }
   }, [isInteracting])
 
+  const handleDownloadFile = useCallback(async (order: Order) => {
+    setMutationError(null)
+    setDownloadingIds((prev) => ({ ...prev, [order.id]: true }))
+    try {
+      await downloadOrderFile(order.id, order.originalFileName)
+    } catch (err) {
+      setMutationError(getApiErrorMessage(err))
+    } finally {
+      setDownloadingIds((prev) => {
+        const next = { ...prev }
+        delete next[order.id]
+        return next
+      })
+    }
+  }, [])
+
   const handleMouseEnter = useCallback(() => {
     setIsInteracting(true)
     if (orders && frozenOrders === null) {
@@ -227,8 +248,12 @@ export function PendingQueueLane() {
                 order={order}
                 queueRank={index + 1}
                 pendingAction={pendingActions[order.id] ?? null}
+                isDownloading={Boolean(downloadingIds[order.id])}
                 confirmingOutOfOrder={confirmOutOfOrderId === order.id}
                 isConfirmingCancel={confirmingCancelId === order.id}
+                onDownloadFile={(target) => {
+                  void handleDownloadFile(target)
+                }}
                 onStart={handleRequestStart}
                 onConfirmOutOfOrder={executeStart}
                 onCancelOutOfOrder={handleCancelConfirm}
