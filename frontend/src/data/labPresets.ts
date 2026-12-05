@@ -44,6 +44,43 @@ export const CATEGORY_FILTERS: readonly CategoryFilter[] = [
   ...JOB_CATEGORIES,
 ]
 
+export interface CategoryTheme {
+  badgeClass: string
+  leftAccentClass: string
+  activeCardClass: string
+}
+
+export const CATEGORY_THEME: Record<JobCategory, CategoryTheme> = {
+  'Document Print': {
+    badgeClass:
+      'border-[var(--cat-doc-border)] bg-[var(--cat-doc-bg)] text-[var(--cat-doc-ink)]',
+    leftAccentClass: 'border-l-[3px] border-l-[var(--cat-doc-accent)]',
+    activeCardClass:
+      'border-[var(--cat-doc-accent)] border-l-[3px] border-l-[var(--cat-doc-accent)] bg-[var(--cat-doc-tint)]',
+  },
+  'Photo Batch': {
+    badgeClass:
+      'border-[var(--cat-photo-border)] bg-[var(--cat-photo-bg)] text-[var(--cat-photo-ink)]',
+    leftAccentClass: 'border-l-[3px] border-l-[var(--cat-photo-accent)]',
+    activeCardClass:
+      'border-[var(--cat-photo-accent)] border-l-[3px] border-l-[var(--cat-photo-accent)] bg-[var(--cat-photo-tint)]',
+  },
+  '3D Print': {
+    badgeClass:
+      'border-[var(--cat-3d-border)] bg-[var(--cat-3d-bg)] text-[var(--cat-3d-ink)]',
+    leftAccentClass: 'border-l-[3px] border-l-[var(--cat-3d-accent)]',
+    activeCardClass:
+      'border-[var(--cat-3d-accent)] border-l-[3px] border-l-[var(--cat-3d-accent)] bg-[var(--cat-3d-tint)]',
+  },
+  'CNC Milling': {
+    badgeClass:
+      'border-[var(--cat-cnc-border)] bg-[var(--cat-cnc-bg)] text-[var(--cat-cnc-ink)]',
+    leftAccentClass: 'border-l-[3px] border-l-[var(--cat-cnc-accent)]',
+    activeCardClass:
+      'border-[var(--cat-cnc-accent)] border-l-[3px] border-l-[var(--cat-cnc-accent)] bg-[var(--cat-cnc-tint)]',
+  },
+}
+
 export const CATEGORY_GUIDANCE: Record<
   JobCategory,
   {

@@ -1,6 +1,6 @@
 import { Ban, Check, Loader2, Play } from 'lucide-react'
 import { memo } from 'react'
-import { extractOrderCategories } from '../data/labPresets'
+import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import type { Order } from '../types/order'
 import { formatMmSs, formatTimestamp } from '../utils/formatters'
 import { CategoryBadge } from './CategoryBadge'
@@ -40,18 +40,23 @@ export const OrderTicket = memo(function OrderTicket({
   const isNextInQueue = queueRank === 1
   const categories = extractOrderCategories(order.orderItems)
   const burstTime = formatMmSs(order.estimatedPrepTime * 60)
+  const singleCategory = categories.length === 1 ? categories[0] : null
+  const leftAccent =
+    !isNextInQueue && singleCategory
+      ? CATEGORY_THEME[singleCategory].leftAccentClass
+      : ''
 
   return (
     <article
       className={`min-w-0 rounded-md border p-3 ${
         isNextInQueue
           ? 'border-[var(--accent-primary)] bg-[var(--bg-selected)]'
-          : 'border-[var(--border-hairline)] bg-[var(--bg-panel)]'
+          : `border-[var(--border-hairline)] bg-[var(--bg-panel)] ${leftAccent}`
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <h3 className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <h3 className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
             Ticket #{order.id}
           </h3>
           {queueRank !== undefined ? (
@@ -66,7 +71,7 @@ export const OrderTicket = memo(function OrderTicket({
             </span>
           ) : null}
         </div>
-        <span className="truncate text-xs font-medium text-[var(--ink-primary)]">
+        <span className="min-w-0 max-w-full truncate text-xs font-medium text-[var(--ink-muted)]">
           {order.customerName}
         </span>
       </div>
@@ -81,7 +86,7 @@ export const OrderTicket = memo(function OrderTicket({
 
       <ul
         role="list"
-        className="mt-1.5 m-0 list-none space-y-0.5 p-0 text-xs leading-relaxed text-[var(--ink-muted)]"
+        className="mt-1.5 m-0 list-none space-y-0.5 p-0 text-xs leading-relaxed text-[var(--ink-primary)]"
       >
         {order.orderItems.map((item, idx) => (
           <li key={`${order.id}-item-${idx}`} className="wrap-anywhere">
@@ -92,7 +97,7 @@ export const OrderTicket = memo(function OrderTicket({
 
       <dl className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1.5 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div className="min-w-0">
-          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Burst</dt>
+          <dt className="text-[11px] text-[var(--ink-muted)]">Est. Duration</dt>
           <dd className="font-mono font-medium tabular-nums text-[var(--ink-primary)]">
             {burstTime}
           </dd>

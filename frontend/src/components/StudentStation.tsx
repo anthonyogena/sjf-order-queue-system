@@ -252,13 +252,13 @@ export function StudentStation() {
   return (
     <main
       id="main-content"
-      className={`mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-5 sm:px-6 ${
-        batchItems.length > 0 ? 'pb-24 lg:pb-5' : ''
+      className={`mx-auto flex max-w-[1440px] flex-col gap-3.5 px-4 py-3.5 sm:px-6 ${
+        batchItems.length > 0 ? 'pb-28 lg:pb-4' : ''
       }`}
     >
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--ink-primary)] sm:text-2xl">
+          <h1 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)] sm:text-xl">
             Student Self-Service Station
           </h1>
 
@@ -267,7 +267,7 @@ export function StudentStation() {
             aria-expanded={showGuide}
             aria-controls={guidePanelId}
             onClick={() => setShowGuide((prev) => !prev)}
-            className="touch-target inline-flex items-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+            className="touch-target inline-flex items-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]"
           >
             <HelpCircle className="size-3.5" aria-hidden="true" />
             <span>How Queue Order Works</span>
@@ -282,7 +282,7 @@ export function StudentStation() {
         {showGuide ? (
           <div
             id={guidePanelId}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3.5 text-xs leading-relaxed text-[var(--ink-muted)]"
+            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3 text-xs leading-relaxed text-[var(--ink-muted)]"
           >
             <p className="font-semibold text-[var(--ink-primary)]">
               Shortest Job First (Non-Preemptive SJF) Scheduling
@@ -307,8 +307,8 @@ export function StudentStation() {
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_372px]">
+        <div className="flex min-w-0 flex-col gap-3.5">
           <ServicePresetGrid
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}

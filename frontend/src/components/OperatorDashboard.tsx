@@ -15,7 +15,7 @@ const JOB_LANES = [
     title: 'Queued Jobs',
     subtitle: 'Pure SJF: shortest est. duration first; ties by arrival',
     icon: Clock,
-    headerBg: 'var(--status-pending-bg)',
+    headerBg: 'var(--status-pending-header)',
     headerInk: 'var(--status-pending-ink)',
     badgeBorder: 'var(--status-pending-border)',
     Count: PendingQueueCount,
@@ -26,7 +26,7 @@ const JOB_LANES = [
     title: 'In Progress',
     subtitle: 'Active print, 3D & CNC machine runs',
     icon: Cpu,
-    headerBg: 'var(--status-in-progress-bg)',
+    headerBg: 'var(--status-in-progress-header)',
     headerInk: 'var(--status-in-progress-ink)',
     badgeBorder: 'var(--status-in-progress-border)',
     Count: InProgressCount,
@@ -37,7 +37,7 @@ const JOB_LANES = [
     title: 'Completed',
     subtitle: 'Finished jobs ready for pickup',
     icon: CheckCircle2,
-    headerBg: 'var(--status-completed-bg)',
+    headerBg: 'var(--status-completed-header)',
     headerInk: 'var(--status-completed-ink)',
     badgeBorder: 'var(--status-completed-border)',
     Count: CompletedCount,
@@ -84,7 +84,7 @@ function OperatorOutageBanner() {
   }
 
   return (
-    <div className="mb-4">
+    <div className="mb-3.5">
       <ErrorBanner
         message={getApiErrorMessage(firstError)}
         onRetry={handleRetryAll}
@@ -100,15 +100,15 @@ export function OperatorDashboard() {
     <main id="main-content">
       <MetricsHeader />
 
-      <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+      <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
         <OperatorOutageBanner />
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
           <section
             aria-labelledby="manual-intake-heading"
             className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:self-start"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2.5">
               <div className="flex items-center gap-2">
                 <PlusSquare
                   className="size-4 text-[var(--accent-primary)]"
@@ -116,19 +116,19 @@ export function OperatorDashboard() {
                 />
                 <h2
                   id="manual-intake-heading"
-                  className="text-sm font-semibold tracking-tight"
+                  className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
                 >
                   Manual Job Intake
                 </h2>
               </div>
             </div>
 
-            <div className="p-4">
+            <div className="p-3.5">
               <PosOrderForm />
             </div>
           </section>
 
-          <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 gap-3.5 md:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {JOB_LANES.map((lane) => {
               const { Icon, Count, Content } = {
                 Icon: lane.icon,
@@ -142,7 +142,7 @@ export function OperatorDashboard() {
                   className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
                 >
                   <div
-                    className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3"
+                    className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2.5"
                     style={{
                       backgroundColor: lane.headerBg,
                       color: lane.headerInk,
@@ -153,7 +153,7 @@ export function OperatorDashboard() {
                         <Icon className="size-4 shrink-0" aria-hidden="true" />
                         <h2
                           id={`${lane.id}-heading`}
-                          className="truncate text-sm font-semibold tracking-tight"
+                          className="truncate text-sm font-semibold tracking-tight sm:text-base"
                         >
                           {lane.title}
                         </h2>
@@ -171,7 +171,7 @@ export function OperatorDashboard() {
                     </span>
                   </div>
 
-                  <div className="flex-1 bg-[var(--bg-well)] p-4">
+                  <div className="flex-1 bg-[var(--bg-well)] p-3.5">
                     <Content />
                   </div>
                 </section>
