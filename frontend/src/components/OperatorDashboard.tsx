@@ -1,19 +1,30 @@
-import { CheckCircle2, Clock, Cpu, PlusSquare } from 'lucide-react'
+import { CheckCircle2, Clock, Cpu } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { getApiErrorMessage } from '../api/orders'
-import { useOrdersByStatus, usePendingQueue } from '../hooks/useOrders'
+import {
+  useArchivedOrders,
+  useOrdersByStatus,
+  usePendingQueue,
+} from '../hooks/useOrders'
 import { CompletedCount, CompletedLane } from './CompletedLane'
 import { ErrorBanner } from './ErrorBanner'
 import { InProgressCount, InProgressLane } from './InProgressLane'
 import { MetricsHeader } from './MetricsHeader'
 import { PendingQueueCount, PendingQueueLane } from './PendingQueueLane'
-import { PosOrderForm } from './PosOrderForm'
+import { PickupArchiveModal } from './PickupArchiveModal'
+import { WalkInJobDrawer } from './WalkInJobDrawer'
+
+interface OperatorDashboardProps {
+  staffId?: string
+  onSignOut?: () => void
+  onNavigateKiosk?: () => void
+}
 
 const JOB_LANES = [
   {
     id: 'lane-pending',
     title: 'Queued Jobs',
-    subtitle: 'Pure SJF: shortest est. duration first; ties by arrival',
+    subtitle: 'Pure SJF: shortest BT first; ties by arrival',
     icon: Clock,
     headerBg: 'var(--status-pending-header)',
     headerInk: 'var(--status-pending-ink)',
@@ -34,8 +45,8 @@ const JOB_LANES = [
   },
   {
     id: 'lane-completed',
-    title: 'Completed',
-    subtitle: 'Finished jobs ready for pickup',
+    title: 'Ready for Pickup',
+    subtitle: 'Finished jobs awaiting counter pickup',
     icon: CheckCircle2,
     headerBg: 'var(--status-completed-header)',
     headerInk: 'var(--status-completed-ink)',
@@ -95,91 +106,88 @@ function OperatorOutageBanner() {
   )
 }
 
-export function OperatorDashboard() {
+export function OperatorDashboard({
+  staffId,
+  onSignOut,
+  onNavigateKiosk,
+}: OperatorDashboardProps) {
+  const archivedQuery = useArchivedOrders()
+  const [showWalkInDrawer, setShowWalkInDrawer] = useState(false)
+  const [showArchiveModal, setShowArchiveModal] = useState(false)
+
   return (
     <main id="main-content">
-      <MetricsHeader />
+      <MetricsHeader
+        staffId={staffId}
+        archiveCount={archivedQuery.data?.length ?? 0}
+        onOpenWalkIn={() => setShowWalkInDrawer(true)}
+        onOpenArchive={() => setShowArchiveModal(true)}
+        onSignOut={onSignOut}
+        onNavigateKiosk={onNavigateKiosk}
+      />
 
       <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
         <OperatorOutageBanner />
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-          <section
-            aria-labelledby="manual-intake-heading"
-            className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:self-start"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2.5">
-              <div className="flex items-center gap-2">
-                <PlusSquare
-                  className="size-4 text-[var(--accent-primary)]"
-                  aria-hidden="true"
-                />
-                <h2
-                  id="manual-intake-heading"
-                  className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
+          {JOB_LANES.map((lane) => {
+            const { Icon, Count, Content } = {
+              Icon: lane.icon,
+              Count: lane.Count,
+              Content: lane.Content,
+            }
+            return (
+              <section
+                key={lane.id}
+                aria-labelledby={`${lane.id}-heading`}
+                className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
+              >
+                <div
+                  className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2.5"
+                  style={{
+                    backgroundColor: lane.headerBg,
+                    color: lane.headerInk,
+                  }}
                 >
-                  Manual Job Intake
-                </h2>
-              </div>
-            </div>
-
-            <div className="p-3.5">
-              <PosOrderForm />
-            </div>
-          </section>
-
-          <div className="grid min-w-0 grid-cols-1 gap-3.5 md:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-            {JOB_LANES.map((lane) => {
-              const { Icon, Count, Content } = {
-                Icon: lane.icon,
-                Count: lane.Count,
-                Content: lane.Content,
-              }
-              return (
-                <section
-                  key={lane.id}
-                  aria-labelledby={`${lane.id}-heading`}
-                  className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
-                >
-                  <div
-                    className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2.5"
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <h2
+                        id={`${lane.id}-heading`}
+                        className="truncate text-sm font-semibold tracking-tight sm:text-base"
+                      >
+                        {lane.title}
+                      </h2>
+                    </div>
+                    <p className="mt-0.5 text-xs">{lane.subtitle}</p>
+                  </div>
+                  <span
+                    className="shrink-0 rounded border bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums"
                     style={{
-                      backgroundColor: lane.headerBg,
+                      borderColor: lane.badgeBorder,
                       color: lane.headerInk,
                     }}
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        <h2
-                          id={`${lane.id}-heading`}
-                          className="truncate text-sm font-semibold tracking-tight sm:text-base"
-                        >
-                          {lane.title}
-                        </h2>
-                      </div>
-                      <p className="mt-0.5 text-xs">{lane.subtitle}</p>
-                    </div>
-                    <span
-                      className="shrink-0 rounded border bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums"
-                      style={{
-                        borderColor: lane.badgeBorder,
-                        color: lane.headerInk,
-                      }}
-                    >
-                      <Count />
-                    </span>
-                  </div>
+                    <Count />
+                  </span>
+                </div>
 
-                  <div className="flex-1 bg-[var(--bg-well)] p-3.5">
-                    <Content />
-                  </div>
-                </section>
-              )
-            })}
-          </div>
+                <div className="flex-1 bg-[var(--bg-well)] p-3.5">
+                  <Content />
+                </div>
+              </section>
+            )
+          })}
         </div>
       </div>
+
+      {showWalkInDrawer ? (
+        <WalkInJobDrawer onClose={() => setShowWalkInDrawer(false)} />
+      ) : null}
+
+      {showArchiveModal ? (
+        <PickupArchiveModal onClose={() => setShowArchiveModal(false)} />
+      ) : null}
     </main>
   )
 }

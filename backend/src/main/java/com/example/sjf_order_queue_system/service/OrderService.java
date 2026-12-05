@@ -35,5 +35,11 @@ public interface OrderService {
 
     OrderResponse cancelOrder(Long id, String staffId);
 
+    OrderResponse pickupOrder(Long id);
+
+    OrderResponse pickupOrder(Long id, String staffId);
+
+    List<OrderResponse> getArchivedOrders();
+
     QueueMetricsResponse getMetrics();
 }

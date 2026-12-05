@@ -59,3 +59,18 @@ export function formatFileSize(bytes: number): string {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
+
+export function computeTurnaroundSeconds(
+  createdAt: string,
+  completedAt: string | null | undefined,
+): number | null {
+  if (!completedAt) {
+    return null
+  }
+  const startMs = Date.parse(createdAt)
+  const endMs = Date.parse(completedAt)
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+    return null
+  }
+  return Math.max(0, Math.round((endMs - startMs) / 1000))
+}

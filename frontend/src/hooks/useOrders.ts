@@ -9,9 +9,11 @@ import {
   checkoutOrders,
   completeOrder,
   createOrder,
+  getArchivedOrders,
   getOrderQueue,
   getQueueMetrics,
   listOrders,
+  pickupOrder,
   startOrder,
 } from '../api/orders'
 import type { ApiError } from '../api/orders'
@@ -36,6 +38,7 @@ export const orderKeys = {
   list: (status?: OrderStatus) =>
     status ? ([...orderKeys.lists(), status] as const) : orderKeys.lists(),
   queue: () => [...orderKeys.all, 'queue'] as const,
+  archive: () => [...orderKeys.all, 'archive'] as const,
   metrics: () => [...orderKeys.all, 'metrics'] as const,
 }
 
@@ -60,6 +63,14 @@ export function useQueueMetrics() {
     queryKey: orderKeys.metrics(),
     queryFn: getQueueMetrics,
     refetchInterval: 3000,
+  })
+}
+
+export function useArchivedOrders() {
+  return useQuery<Order[], ApiError | Error>({
+    queryKey: orderKeys.archive(),
+    queryFn: getArchivedOrders,
+    refetchInterval: 5000,
   })
 }
 
@@ -126,4 +137,8 @@ export function useCompleteOrder() {
 
 export function useCancelOrder() {
   return useOrderAction(cancelOrder)
+}
+
+export function usePickupOrder() {
+  return useOrderAction(pickupOrder)
 }

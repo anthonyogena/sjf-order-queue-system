@@ -172,6 +172,82 @@ export function completeOrder(id: number): Promise<Order> {
   })
 }
 
+export function pickupOrder(id: number): Promise<Order> {
+  return request<Order>(`/orders/${id}/pickup`, {
+    method: 'PATCH',
+    requireAuth: true,
+  })
+}
+
+export function getArchivedOrders(): Promise<Order[]> {
+  return request<Order[]>('/orders/archive')
+}
+
+function parseFilenameFromDisposition(
+  headerValue: string | null,
+  fallback: string,
+): string {
+  if (!headerValue) {
+    return fallback
+  }
+  const utf8Match = /filename\*=UTF-8''([^;\s]+)/i.exec(headerValue)
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1])
+    } catch {
+      return utf8Match[1]
+    }
+  }
+  const quotedMatch = /filename="([^"]+)"/i.exec(headerValue)
+  if (quotedMatch?.[1]) {
+    return quotedMatch[1]
+  }
+  const bareMatch = /filename=([^;\s]+)/i.exec(headerValue)
+  return bareMatch?.[1] ?? fallback
+}
+
+export async function downloadOrderFile(
+  id: number,
+  fallbackFilename?: string | null,
+): Promise<void> {
+  const headers = new Headers()
+  const token = getStaffToken()
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const res = await fetch(`${API_BASE_URL}/orders/${id}/file`, {
+    method: 'GET',
+    headers,
+  })
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      notifyStaffAuthExpired()
+    }
+    throw await parseErrorResponse(res)
+  }
+
+  const blob = await res.blob()
+  const filename = parseFilenameFromDisposition(
+    res.headers.get('Content-Disposition'),
+    fallbackFilename || `order-${id}-file`,
+  )
+
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = filename
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
     return false

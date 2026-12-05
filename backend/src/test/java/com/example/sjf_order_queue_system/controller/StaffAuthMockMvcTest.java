@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -149,7 +150,9 @@ class StaffAuthMockMvcTest {
     @Test
     void publicQueueMetricsCreateAndOptionsPreflight_DoNotRequireAuth() throws Exception {
         when(orderService.getSortedQueue()).thenReturn(List.of());
-        when(orderService.getMetrics()).thenReturn(new QueueMetricsResponse(0, 0, 0, 0.0, 0.0));
+        when(orderService.getMetrics()).thenReturn(
+                new QueueMetricsResponse(0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, BigDecimal.ZERO, BigDecimal.ZERO)
+        );
         when(orderService.createOrder(any(OrderRequest.class)))
                 .thenReturn(sampleOrder(10L, OrderStatus.PENDING, null));
 

@@ -1,11 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
-import { getApiErrorMessage, listOrders } from '../api/orders'
+import {
+  downloadOrderFile,
+  getApiErrorMessage,
+  listOrders,
+} from '../api/orders'
 import {
   orderKeys,
   useCompleteOrder,
   useOrdersByStatus,
 } from '../hooks/useOrders'
+import type { Order } from '../types/order'
 import { ErrorBanner } from './ErrorBanner'
 import { OrderTicket } from './OrderTicket'
 
@@ -49,8 +54,25 @@ export function InProgressLane() {
   const { mutate: completeMutate } = useCompleteOrder()
 
   const [pendingIds, setPendingIds] = useState<Record<number, true>>({})
+  const [downloadingIds, setDownloadingIds] = useState<Record<number, true>>({})
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
+
+  const handleDownloadFile = useCallback(async (order: Order) => {
+    setMutationError(null)
+    setDownloadingIds((prev) => ({ ...prev, [order.id]: true }))
+    try {
+      await downloadOrderFile(order.id, order.originalFileName)
+    } catch (err) {
+      setMutationError(getApiErrorMessage(err))
+    } finally {
+      setDownloadingIds((prev) => {
+        const next = { ...prev }
+        delete next[order.id]
+        return next
+      })
+    }
+  }, [])
 
   const handleComplete = useCallback(
     (orderId: number) => {
@@ -100,6 +122,10 @@ export function InProgressLane() {
               <OrderTicket
                 order={order}
                 pendingAction={pendingIds[order.id] ? 'complete' : null}
+                isDownloading={Boolean(downloadingIds[order.id])}
+                onDownloadFile={(target) => {
+                  void handleDownloadFile(target)
+                }}
                 onComplete={handleComplete}
               />
             </li>
