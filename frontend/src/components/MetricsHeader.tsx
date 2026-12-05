@@ -1,10 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { RotateCw } from 'lucide-react'
+import {
+  Archive,
+  LogOut,
+  Plus,
+  RotateCw,
+  ShieldCheck,
+} from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { orderKeys, useQueueMetrics } from '../hooks/useOrders'
 import type { QueueMetrics } from '../types/order'
-import { formatMmSs } from '../utils/formatters'
+import { formatMmSs, formatPhp } from '../utils/formatters'
+import { PrintForgeBrand } from './PrintForgeBrand'
 import { ServiceStatusBadge } from './ServiceStatusBadge'
+import { SjfGanttBar } from './SjfGanttBar'
+
+interface MetricsHeaderProps {
+  staffId?: string
+  archiveCount?: number
+  onOpenWalkIn?: () => void
+  onOpenArchive?: () => void
+  onSignOut?: () => void
+  onNavigateKiosk?: () => void
+}
 
 const KPI_ITEMS: ReadonlyArray<{
   label: string
@@ -25,22 +42,36 @@ const KPI_ITEMS: ReadonlyArray<{
     formatValue: (m) => m.inProgressCount,
   },
   {
-    label: 'Completed',
+    label: 'Ready for Pickup',
     borderColor: 'var(--status-completed-border)',
     dotColor: 'var(--status-completed-ink)',
     formatValue: (m) => m.completedCount,
   },
   {
-    label: 'Avg Wait',
+    label: 'Avg Wait (WT)',
     borderColor: 'var(--accent-primary)',
     dotColor: 'var(--accent-primary)',
-    formatValue: (m) => formatMmSs(Math.round(m.averageWaitMinutes * 60)),
+    formatValue: (m) =>
+      formatMmSs(
+        Math.round(m.averageWaitingTimeSeconds ?? m.averageWaitMinutes * 60),
+      ),
   },
   {
-    label: 'Avg Turnaround',
+    label: 'Avg Turnaround (TAT)',
     borderColor: 'var(--accent-copper)',
     dotColor: 'var(--accent-copper)',
-    formatValue: (m) => formatMmSs(Math.round(m.averageTurnaroundMinutes * 60)),
+    formatValue: (m) =>
+      formatMmSs(
+        Math.round(
+          m.averageTurnaroundTimeSeconds ?? m.averageTurnaroundMinutes * 60,
+        ),
+      ),
+  },
+  {
+    label: 'Collected Revenue (₱)',
+    borderColor: 'var(--brand-amber)',
+    dotColor: 'var(--brand-amber)',
+    formatValue: (m) => formatPhp(m.collectedRevenuePhp ?? 0),
   },
 ]
 
@@ -50,7 +81,14 @@ const syncedTimeFormatter = new Intl.DateTimeFormat(undefined, {
   second: '2-digit',
 })
 
-export function MetricsHeader() {
+export function MetricsHeader({
+  staffId,
+  archiveCount = 0,
+  onOpenWalkIn,
+  onOpenArchive,
+  onSignOut,
+  onNavigateKiosk,
+}: MetricsHeaderProps) {
   const queryClient = useQueryClient()
   const [isManualRefreshing, setIsManualRefreshing] = useState(false)
   const { data, dataUpdatedAt } = useQueueMetrics()
@@ -72,21 +110,83 @@ export function MetricsHeader() {
   return (
     <section
       aria-label="Queue metrics"
-      className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)]"
+      className="border-b-2 border-[var(--brand-amber)] bg-[var(--bg-panel)] md:sticky md:top-0 md:z-20"
     >
-      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 sm:py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[var(--border-hairline)] pb-2.5 sm:pb-3">
+      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[var(--border-hairline)] pb-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)] sm:text-xl">
-              Lab Technician Dashboard
+            {onNavigateKiosk ? (
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (
+                    e.defaultPrevented ||
+                    e.button !== 0 ||
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey
+                  ) {
+                    return
+                  }
+                  e.preventDefault()
+                  onNavigateKiosk()
+                }}
+                aria-label="PrintForge Kiosk Home"
+                className="inline-flex items-center rounded py-0.5 no-underline hover:opacity-90"
+              >
+                <PrintForgeBrand variant="lockup" size="sm" />
+              </a>
+            ) : null}
+
+            <h1 className="rounded bg-[var(--bg-well)] px-2.5 py-1 text-sm font-bold tracking-tight text-[var(--ink-primary)] sm:text-base">
+              PrintForge Staff Console
             </h1>
+
             <ServiceStatusBadge />
+
+            {staffId ? (
+              <span className="inline-flex h-7 items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 font-mono text-xs font-semibold text-[var(--ink-primary)]">
+                <ShieldCheck
+                  className="size-3.5 shrink-0 text-[var(--status-completed-ink)]"
+                  aria-hidden="true"
+                />
+                <span>{staffId}</span>
+              </span>
+            ) : null}
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span className="hidden font-mono text-xs tabular-nums text-[var(--ink-muted)] sm:inline">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="hidden font-mono text-xs tabular-nums text-[var(--ink-muted)] xl:inline">
               {lastSyncedText}
             </span>
+
+            {onOpenWalkIn ? (
+              <button
+                type="button"
+                onClick={onOpenWalkIn}
+                className="touch-target inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+              >
+                <Plus className="size-3.5 text-[var(--mark-gold)]" aria-hidden="true" />
+                <span>+ Walk-In Job</span>
+              </button>
+            ) : null}
+
+            {onOpenArchive ? (
+              <button
+                type="button"
+                onClick={onOpenArchive}
+                className="touch-target inline-flex items-center justify-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]"
+              >
+                <Archive className="size-3.5 text-[var(--brand-amber)]" aria-hidden="true" />
+                <span>
+                  Pickup Archive (
+                  <span className="font-mono tabular-nums">{archiveCount}</span>
+                  )
+                </span>
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={() => {
@@ -103,10 +203,21 @@ export function MetricsHeader() {
               </span>
               <span>{isManualRefreshing ? 'Refreshing...' : 'Refresh'}</span>
             </button>
+
+            {onSignOut ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="touch-target inline-flex items-center justify-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--status-cancel-border)] hover:bg-[var(--status-cancel-bg)] hover:text-[var(--status-cancel-ink)]"
+              >
+                <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Sign Out</span>
+              </button>
+            ) : null}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 pt-2.5 sm:grid-cols-3 md:pt-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 pt-2.5 sm:grid-cols-3 md:pt-3 lg:grid-cols-6">
           {KPI_ITEMS.map((metric) => (
             <div
               key={metric.label}
@@ -127,6 +238,8 @@ export function MetricsHeader() {
             </div>
           ))}
         </div>
+
+        <SjfGanttBar />
       </div>
     </section>
   )

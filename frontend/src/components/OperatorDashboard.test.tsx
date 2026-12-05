@@ -1,0 +1,321 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeOrder } from '../test/factories'
+import { clearStaffSession, saveStaffSession } from '../utils/auth'
+import { OperatorDashboard } from './OperatorDashboard'
+
+function renderDashboard() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <OperatorDashboard
+        staffId="TECH-01"
+        onSignOut={vi.fn()}
+        onNavigateKiosk={vi.fn()}
+      />
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  saveStaffSession({
+    token: 'staff-bearer-token',
+    staffId: 'TECH-01',
+    role: 'STAFF',
+  })
+})
+
+afterEach(() => {
+  clearStaffSession()
+  vi.restoreAllMocks()
+})
+
+describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
+  it('renders 3 columns, KPI & Live SJF Gantt Strip, #1 NEXT badge, protected file download, and Confirm Picked Up', async () => {
+    const user = userEvent.setup()
+
+    const createObjectURLMock = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:mock-download')
+    const revokeObjectURLMock = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {})
+
+    const queuedShort = makeOrder({
+      id: 11,
+      customerName: 'Ana',
+      orderItems: ['handout.pdf (Document Print)'],
+      category: 'DOCUMENT_PRINT',
+      specsSummary: '8 pages × 1 copy · B&W · A4 · Single-sided',
+      estimatedPrepTime: 1,
+      price: 24,
+      batchCode: 'BATCH-111',
+      originalFileName: 'handout.pdf',
+      hasFile: true,
+      status: 'PENDING',
+    })
+    const queuedLong = makeOrder({
+      id: 12,
+      customerName: 'Ben',
+      orderItems: ['bracket.stl (3D Print)'],
+      category: 'THREE_D_PRINT',
+      specsSummary: 'PLA · 45g · Standard 0.20mm',
+      estimatedPrepTime: 45,
+      price: 410,
+      status: 'PENDING',
+    })
+    const runningOrder = makeOrder({
+      id: 10,
+      customerName: 'Carl',
+      orderItems: ['plate.dxf (CNC Milling)'],
+      category: 'CNC_MILLING',
+      specsSummary: '6061 Aluminum · 2D Profile Cut',
+      estimatedPrepTime: 45,
+      price: 280,
+      status: 'IN_PROGRESS',
+      createdAt: '2026-12-05T10:00:00',
+      startedAt: '2026-12-05T10:02:00',
+      waitingSeconds: 120,
+    })
+    const readyOrder = makeOrder({
+      id: 9,
+      customerName: 'Maya',
+      orderItems: ['thesis.pdf (Document Print)'],
+      category: 'DOCUMENT_PRINT',
+      specsSummary: '15 pages × 1 copy · Colored · A4 · Duplex',
+      estimatedPrepTime: 1,
+      price: 150,
+      batchCode: 'BATCH-109',
+      status: 'COMPLETED',
+      createdAt: '2026-12-05T09:00:00',
+      startedAt: '2026-12-05T09:02:00',
+      completedAt: '2026-12-05T09:05:00',
+      waitingSeconds: 120,
+    })
+    const archivedPickedUp = makeOrder({
+      id: 7,
+      customerName: 'Elena',
+      orderItems: ['photos.png (Photo Batch)'],
+      category: 'PHOTO_BATCH',
+      specsSummary: '4x6 · 4 prints · Glossy',
+      estimatedPrepTime: 3,
+      price: 60,
+      batchCode: 'BATCH-107',
+      status: 'PICKED_UP',
+      createdAt: '2026-12-05T08:00:00',
+      startedAt: '2026-12-05T08:01:00',
+      completedAt: '2026-12-05T08:04:00',
+      pickedUpAt: '2026-12-05T08:10:00Z',
+      pickedUpBy: 'TECH-01',
+      waitingSeconds: 60,
+    })
+    const archivedCancelled = makeOrder({
+      id: 6,
+      customerName: 'Noah',
+      orderItems: ['corrupt.stl (3D Print)'],
+      category: 'THREE_D_PRINT',
+      estimatedPrepTime: 30,
+      price: 290,
+      status: 'CANCELLED',
+      cancelledBy: 'TECH-02',
+    })
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        const url = String(input)
+        if (url.endsWith('/orders/metrics')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              pendingCount: 2,
+              inProgressCount: 1,
+              completedCount: 1,
+              pickedUpCount: 1,
+              averageWaitMinutes: 2.0,
+              averageTurnaroundMinutes: 5.0,
+              averageWaitingTimeSeconds: 120,
+              averageTurnaroundTimeSeconds: 300,
+              collectedRevenuePhp: 60,
+              totalRevenuePhp: 210,
+            }),
+          } as Response
+        }
+        if (url.endsWith('/orders/queue')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [queuedShort, queuedLong],
+          } as Response
+        }
+        if (url.includes('status=IN_PROGRESS')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [runningOrder],
+          } as Response
+        }
+        if (url.includes('status=COMPLETED')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [readyOrder],
+          } as Response
+        }
+        if (url.endsWith('/orders/archive')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [archivedPickedUp, archivedCancelled],
+          } as Response
+        }
+        if (url.endsWith('/orders/11/file')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            headers: new Headers({
+              'Content-Disposition': 'attachment; filename="handout.pdf"',
+            }),
+            blob: async () => new Blob(['%PDF'], { type: 'application/pdf' }),
+          } as Response
+        }
+        if (url.endsWith('/orders/9/pickup')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              ...readyOrder,
+              status: 'PICKED_UP',
+              pickedUpBy: 'TECH-01',
+              pickedUpAt: '2026-12-05T10:20:00Z',
+            }),
+          } as Response
+        }
+        if (url.endsWith('/orders/checkout')) {
+          return {
+            ok: true,
+            status: 201,
+            statusText: 'Created',
+            json: async () => ({
+              batchCode: 'BATCH-120',
+              customerName: 'Walk-In Guest',
+              totalPrice: 15,
+              totalEstimatedMinutes: 1,
+              tickets: [],
+            }),
+          } as Response
+        }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [],
+        } as Response
+      })
+
+    renderDashboard()
+
+    // 3 columns present, permanent Manual Job Intake removed
+    expect(
+      screen.getByRole('heading', { name: /Queued Jobs/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /In Progress/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Ready for Pickup/i }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Manual Job Intake/i)).toBeNull()
+
+    // KPI strip & Gantt strip
+    expect(await screen.findByText('₱60.00')).toBeInTheDocument()
+    const gantt = screen.getByLabelText(/Live SJF execution order/i)
+    expect(within(gantt).getByText('Active #10')).toBeInTheDocument()
+    expect(within(gantt).getByText('#1 NEXT')).toBeInTheDocument()
+
+    // Queued card #1 NEXT + protected file download
+    const downloadBtn = await screen.findByRole('button', {
+      name: /Download File for ticket #11/i,
+    })
+    await user.click(downloadBtn)
+
+    await waitFor(() => {
+      const fileCall = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/orders/11/file'),
+      )
+      expect(fileCall).toBeDefined()
+      const headers = fileCall?.[1]?.headers as Headers
+      expect(headers.get('Authorization')).toBe('Bearer staff-bearer-token')
+    })
+    expect(createObjectURLMock).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURLMock).toHaveBeenCalledTimes(1)
+
+    // Ready for Pickup card shows ₱150.00 + TAT 05:00 + Confirm Picked Up
+    const readySection = screen
+      .getByRole('heading', { name: /Ready for Pickup/i })
+      .closest('section')!
+    expect(within(readySection).getByText('Due: ₱150.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('05:00')).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: /Confirm Picked Up for ticket #9/i }),
+    )
+
+    await waitFor(() => {
+      const pickupCall = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/orders/9/pickup'),
+      )
+      expect(pickupCall).toBeDefined()
+      expect(pickupCall?.[1]?.method).toBe('PATCH')
+      const headers = pickupCall?.[1]?.headers as Headers
+      expect(headers.get('Authorization')).toBe('Bearer staff-bearer-token')
+    })
+
+    // Walk-In Job Drawer defaults blank customer to Walk-In Guest & submits multipart checkout
+    await user.click(screen.getByRole('button', { name: /\+ Walk-In Job/i }))
+    const walkInDialog = screen.getByRole('dialog')
+    expect(
+      within(walkInDialog).getByRole('heading', {
+        name: /Walk-In Job Intake/i,
+      }),
+    ).toBeInTheDocument()
+    await user.click(
+      within(walkInDialog).getByRole('button', { name: /Queue Walk-In Job/i }),
+    )
+
+    await waitFor(() => {
+      const checkoutCall = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/orders/checkout'),
+      )
+      expect(checkoutCall).toBeDefined()
+      const body = checkoutCall?.[1]?.body as FormData
+      expect(String(body.get('payload'))).toContain('Walk-In Guest')
+    })
+
+    // Pickup Archive Modal displays PICKED_UP & CANCELLED and filters cleanly
+    const archiveBtn = await screen.findByRole('button', {
+      name: /Pickup Archive \(2\)/i,
+    })
+    await user.click(archiveBtn)
+    const archiveDialog = screen.getByRole('dialog')
+    expect(within(archiveDialog).getByText('Elena')).toBeInTheDocument()
+    expect(within(archiveDialog).getByText('Noah')).toBeInTheDocument()
+
+    await user.click(
+      within(archiveDialog).getByRole('button', { name: 'Picked Up' }),
+    )
+    expect(within(archiveDialog).getByText('Elena')).toBeInTheDocument()
+    expect(within(archiveDialog).queryByText('Noah')).toBeNull()
+  })
+})

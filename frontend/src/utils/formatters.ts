@@ -34,3 +34,43 @@ export function formatTimestamp(iso: string | null | undefined): string {
   }
   return timestampFormatter.format(date)
 }
+
+const phpFormatter = new Intl.NumberFormat('en-PH', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+export function formatPhp(amount: number | null | undefined): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+    return '₱0.00'
+  }
+  return `₱${phpFormatter.format(amount)}`
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return '0 B'
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function computeTurnaroundSeconds(
+  createdAt: string,
+  completedAt: string | null | undefined,
+): number | null {
+  if (!completedAt) {
+    return null
+  }
+  const startMs = Date.parse(createdAt)
+  const endMs = Date.parse(completedAt)
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+    return null
+  }
+  return Math.max(0, Math.round((endMs - startMs) / 1000))
+}

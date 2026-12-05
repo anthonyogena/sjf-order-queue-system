@@ -1,343 +1,260 @@
-import { ChevronDown, ChevronUp, HelpCircle } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import {
-  CATEGORY_GUIDANCE,
-  MAX_BATCH_BURST_MINUTES,
-  type BatchItem,
-  type CategoryFilter,
-  type JobCategory,
-  type ServicePreset,
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type {
+  CategoryFilter,
+  JobCategory,
+  ServicePreset,
 } from '../data/labPresets'
+import type { CheckoutResponse } from '../types/order'
+import { formatPhp } from '../utils/formatters'
 import {
-  loadStudentDraft,
+  fromApiCategory,
+  getDefaultSpecsForCategory,
+  type CartItem,
+  type JobSpecs,
+} from '../utils/pricing'
+import {
+  loadCartDraft,
   loadSubmittedTickets,
-  saveStudentDraft,
+  saveCartDraft,
   saveSubmittedTickets,
   type SubmittedTicketRecord,
 } from '../utils/storage'
-import { CustomJobEntry, type CustomDraftSnapshot } from './CustomJobEntry'
+import { CheckoutCartPanel } from './CheckoutCartPanel'
+import { ClaimStubModal } from './ClaimStubModal'
+import { CustomJobEntry } from './CustomJobEntry'
 import {
-  JobSubmissionForm,
-  type CreatedTicketSummary,
-} from './JobSubmissionForm'
+  JobConfigDrawer,
+  type JobConfigDrawerDraft,
+} from './JobConfigDrawer'
 import { ReadOnlyLiveQueueTracker } from './ReadOnlyLiveQueueTracker'
 import { ServicePresetGrid } from './ServicePresetGrid'
 
-const EMPTY_CUSTOM_DRAFT: CustomDraftSnapshot = {
-  filename: '',
-  category: 'Document Print',
-  durationText: '',
+interface DrawerState {
+  key: number
+  draft: JobConfigDrawerDraft
 }
 
 export function StudentStation() {
-  const customCounterRef = useRef(0)
-  const guidePanelId = useId()
+  const itemCounterRef = useRef(0)
+  const drawerKeyRef = useRef(0)
 
-  const [initialDraft] = useState(() => loadStudentDraft())
+  const [initialDraft] = useState(() => loadCartDraft())
   const [activeCategory, setActiveCategory] =
     useState<CategoryFilter>('All Jobs')
-  const [batchItems, setBatchItems] = useState<BatchItem[]>(
-    initialDraft.batchItems,
-  )
-  const [requesterName, setRequesterName] = useState(
-    initialDraft.requesterName,
-  )
+  const [cartItems, setCartItems] = useState<CartItem[]>(initialDraft.cartItems)
+  const [requesterName, setRequesterName] = useState(initialDraft.requesterName)
   const [submittedTickets, setSubmittedTickets] = useState<
     SubmittedTicketRecord[]
   >(() => loadSubmittedTickets())
-  const [lastConfirmedTickets, setLastConfirmedTickets] = useState<
-    CreatedTicketSummary[]
-  >([])
-  const [pendingCustomDraft, setPendingCustomDraft] =
-    useState<CustomDraftSnapshot>(EMPTY_CUSTOM_DRAFT)
-  const [showGuide, setShowGuide] = useState(false)
+  const [drawerState, setDrawerState] = useState<DrawerState | null>(null)
+  const [claimStub, setClaimStub] = useState<CheckoutResponse | null>(null)
 
   useEffect(() => {
-    saveStudentDraft({ batchItems, requesterName })
-  }, [batchItems, requesterName])
+    saveCartDraft({ cartItems, requesterName })
+  }, [cartItems, requesterName])
 
   useEffect(() => {
     saveSubmittedTickets(submittedTickets)
   }, [submittedTickets])
 
   const totalDurationMinutes = useMemo(
-    () =>
-      batchItems.reduce(
-        (sum, item) => sum + item.burstMinutes * item.quantity,
-        0,
-      ),
-    [batchItems],
+    () => cartItems.reduce((sum, item) => sum + item.burstMinutes, 0),
+    [cartItems],
   )
 
-  const totalItemCount = useMemo(
-    () => batchItems.reduce((sum, item) => sum + item.quantity, 0),
-    [batchItems],
+  const totalPricePhp = useMemo(
+    () => cartItems.reduce((sum, item) => sum + item.pricePhp, 0),
+    [cartItems],
   )
 
-  const quantitiesById = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const item of batchItems) {
-      if (!item.isCustom) {
-        map[item.id] = item.quantity
-      }
-    }
-    return map
-  }, [batchItems])
-
-  const handleAdjustPreset = useCallback(
-    (preset: ServicePreset, delta: number) => {
-      if (
-        delta > 0 &&
-        totalDurationMinutes + delta * preset.burstMinutes >
-          MAX_BATCH_BURST_MINUTES
-      ) {
-        return
-      }
-
-      setBatchItems((prev) => {
-        const existingIndex = prev.findIndex(
-          (item) => !item.isCustom && item.id === preset.id,
-        )
-        const currentQty =
-          existingIndex >= 0 ? prev[existingIndex].quantity : 0
-        const nextQty = currentQty + delta
-
-        if (nextQty <= 0) {
-          return existingIndex >= 0
-            ? prev.filter((_, idx) => idx !== existingIndex)
-            : prev
-        }
-
-        if (existingIndex >= 0) {
-          return prev.map((item, idx) =>
-            idx === existingIndex ? { ...item, quantity: nextQty } : item,
-          )
-        }
-        return [
-          ...prev,
-          {
-            id: preset.id,
-            name: preset.name,
-            category: preset.category,
-            burstMinutes: preset.burstMinutes,
-            quantity: nextQty,
-            isCustom: false,
-          },
-        ]
-      })
-    },
-    [totalDurationMinutes],
-  )
-
-  const handleAddCustomJob = useCallback(
-    (custom: { name: string; category: JobCategory; burstMinutes: number }) => {
-      if (totalDurationMinutes + custom.burstMinutes > MAX_BATCH_BURST_MINUTES) {
-        return
-      }
-
-      setBatchItems((prev) => {
-        const existingIndex = prev.findIndex(
-          (item) =>
-            item.isCustom &&
-            item.name === custom.name &&
-            item.category === custom.category &&
-            item.burstMinutes === custom.burstMinutes,
-        )
-        if (existingIndex >= 0) {
-          return prev.map((item, idx) =>
-            idx === existingIndex
-              ? { ...item, quantity: item.quantity + 1 }
-              : item,
-          )
-        }
-
-        customCounterRef.current += 1
-        return [
-          ...prev,
-          {
-            id: `custom-${Date.now()}-${customCounterRef.current}`,
-            name: custom.name,
-            category: custom.category,
-            burstMinutes: custom.burstMinutes,
-            quantity: 1,
-            isCustom: true,
-          },
-        ]
-      })
-    },
-    [totalDurationMinutes],
-  )
-
-  const handleIncludeCustomDraft = useCallback((): boolean => {
-    const trimmedName = pendingCustomDraft.filename.trim()
-    const trimmedDuration = pendingCustomDraft.durationText.trim()
-    const duration =
-      trimmedDuration.length > 0
-        ? Number(trimmedDuration)
-        : CATEGORY_GUIDANCE[pendingCustomDraft.category].suggestedMinutes
-
-    if (
-      trimmedName.length === 0 ||
-      !Number.isInteger(duration) ||
-      duration < 1 ||
-      totalDurationMinutes + duration > MAX_BATCH_BURST_MINUTES
-    ) {
-      return false
-    }
-
-    handleAddCustomJob({
-      name: trimmedName,
-      category: pendingCustomDraft.category,
-      burstMinutes: duration,
+  const openDrawer = useCallback((draft: JobConfigDrawerDraft) => {
+    drawerKeyRef.current += 1
+    setDrawerState({
+      key: drawerKeyRef.current,
+      draft,
     })
-    setPendingCustomDraft((prev) => ({
-      ...prev,
-      filename: '',
-      durationText: '',
-    }))
-    return true
-  }, [handleAddCustomJob, pendingCustomDraft, totalDurationMinutes])
-
-  const handleRemoveItem = useCallback((id: string) => {
-    setBatchItems((prev) => prev.filter((item) => item.id !== id))
   }, [])
 
-  const handleCategorySubmitted = useCallback((category: JobCategory) => {
-    setBatchItems((prev) => prev.filter((item) => item.category !== category))
-  }, [])
-
-  const handleClearBatch = useCallback(() => {
-    setBatchItems([])
-    setRequesterName('')
-    setPendingCustomDraft(EMPTY_CUSTOM_DRAFT)
-  }, [])
-
-  const handleTicketsConfirmed = useCallback(
-    (tickets: CreatedTicketSummary[]) => {
-      setLastConfirmedTickets(tickets)
-      setRequesterName('')
-      setSubmittedTickets((prev) => {
-        const nextEntries: SubmittedTicketRecord[] = tickets.map(
-          ({ order, category }) => ({
-            id: order.id,
-            category,
-            customerName: order.customerName,
-            estimatedPrepTime: order.estimatedPrepTime,
-            submittedAt: order.createdAt,
-          }),
-        )
-        const existingIds = new Set(nextEntries.map((t) => t.id))
-        return [
-          ...nextEntries,
-          ...prev.filter((t) => !existingIds.has(t.id)),
-        ].slice(0, 10)
+  const handleConfigurePreset = useCallback(
+    (preset: ServicePreset) => {
+      openDrawer({
+        mode: 'add',
+        title: preset.name,
+        specs: { ...preset.defaultSpecs },
+        file: null,
+        fileName: null,
       })
+    },
+    [openDrawer],
+  )
+
+  const handleOpenWithFile = useCallback(
+    (file: File, detectedCategory: JobCategory) => {
+      openDrawer({
+        mode: 'add',
+        title: file.name,
+        specs: getDefaultSpecsForCategory(detectedCategory),
+        file,
+        fileName: file.name,
+      })
+    },
+    [openDrawer],
+  )
+
+  const handleOpenCustomCategory = useCallback(
+    (category: JobCategory) => {
+      openDrawer({
+        mode: 'add',
+        title: `Custom ${category}`,
+        specs: getDefaultSpecsForCategory(category),
+        file: null,
+        fileName: null,
+      })
+    },
+    [openDrawer],
+  )
+
+  const handleEditItem = useCallback(
+    (item: CartItem) => {
+      openDrawer({
+        mode: 'edit',
+        editingItemId: item.id,
+        title: item.title,
+        specs: { ...item.specs },
+        file: item.file,
+        fileName: item.fileName,
+      })
+    },
+    [openDrawer],
+  )
+
+  const handleSaveDrawer = useCallback(
+    (result: {
+      editingItemId?: string
+      title: string
+      specs: JobSpecs
+      burstMinutes: number
+      pricePhp: number
+      specsSummary: string
+      file: File | null
+      fileName: string | null
+    }) => {
+      if (result.editingItemId) {
+        setCartItems((prev) =>
+          prev.map((item) =>
+            item.id === result.editingItemId
+              ? {
+                  ...item,
+                  title: result.title,
+                  specs: result.specs,
+                  burstMinutes: result.burstMinutes,
+                  pricePhp: result.pricePhp,
+                  specsSummary: result.specsSummary,
+                  file: result.file,
+                  fileName: result.fileName,
+                }
+              : item,
+          ),
+        )
+      } else {
+        itemCounterRef.current += 1
+        const nextItem: CartItem = {
+          id: `job-${Date.now()}-${itemCounterRef.current}`,
+          title: result.title,
+          specs: result.specs,
+          burstMinutes: result.burstMinutes,
+          pricePhp: result.pricePhp,
+          specsSummary: result.specsSummary,
+          file: result.file,
+          fileName: result.fileName,
+        }
+        setCartItems((prev) => [...prev, nextItem])
+      }
+      setDrawerState(null)
     },
     [],
   )
 
-  const handleDismissConfirmation = useCallback(() => {
-    setLastConfirmedTickets([])
+  const handleRemoveItem = useCallback((id: string) => {
+    setCartItems((prev) => prev.filter((item) => item.id !== id))
+    setDrawerState((prev) =>
+      prev?.draft.editingItemId === id ? null : prev,
+    )
+  }, [])
+
+  const handleClearCart = useCallback(() => {
+    setCartItems([])
+    setRequesterName('')
+  }, [])
+
+  const handleCheckoutSuccess = useCallback((response: CheckoutResponse) => {
+    setCartItems([])
+    setRequesterName('')
+    setClaimStub(response)
+    setSubmittedTickets((prev) => {
+      const nextEntries: SubmittedTicketRecord[] = response.tickets.map(
+        ({ order }) => ({
+          id: order.id,
+          category: fromApiCategory(order.category) ?? undefined,
+          customerName: order.customerName,
+          estimatedPrepTime: order.estimatedPrepTime,
+          submittedAt: order.createdAt,
+          batchCode: response.batchCode,
+          price: order.price ?? null,
+        }),
+      )
+      const existingIds = new Set(nextEntries.map((t) => t.id))
+      return [
+        ...nextEntries,
+        ...prev.filter((t) => !existingIds.has(t.id)),
+      ].slice(0, 10)
+    })
   }, [])
 
   const handleClearMyTickets = useCallback(() => {
     setSubmittedTickets([])
   }, [])
 
-  function scrollToBatchSummary() {
-    const target = document.getElementById('batch-summary')
+  function scrollToCheckoutCart() {
+    const target = document.getElementById('checkout-cart')
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   return (
     <main
       id="main-content"
-      className={`mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-5 sm:px-6 ${
-        batchItems.length > 0 ? 'pb-24 lg:pb-5' : ''
+      className={`mx-auto flex max-w-[1440px] flex-col gap-3.5 px-4 py-3.5 sm:px-6 ${
+        cartItems.length > 0 ? 'pb-28 lg:pb-4' : ''
       }`}
     >
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--ink-primary)] sm:text-2xl">
-            Student Self-Service Station
-          </h1>
-
-          <button
-            type="button"
-            aria-expanded={showGuide}
-            aria-controls={guidePanelId}
-            onClick={() => setShowGuide((prev) => !prev)}
-            className="touch-target inline-flex items-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
-          >
-            <HelpCircle className="size-3.5" aria-hidden="true" />
-            <span>How Queue Order Works</span>
-            {showGuide ? (
-              <ChevronUp className="size-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="size-3.5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        {showGuide ? (
-          <div
-            id={guidePanelId}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3.5 text-xs leading-relaxed text-[var(--ink-muted)]"
-          >
-            <p className="font-semibold text-[var(--ink-primary)]">
-              Shortest Job First (Non-Preemptive SJF) Scheduling
-            </p>
-            <ul role="list" className="mt-1.5 m-0 list-disc space-y-1 pl-4">
-              <li>
-                Jobs in the waiting queue run in ascending order of{' '}
-                <strong>estimated duration</strong>; ties break by earliest
-                submission time.
-              </li>
-              <li>
-                Once a technician starts a job on a printer or CNC mill, it runs
-                to completion without interruption.
-              </li>
-              <li>
-                Each batch is capped at <strong>240 minutes</strong>; mixed job
-                categories automatically split into separate tickets so quick
-                prints finish promptly.
-              </li>
-            </ul>
-          </div>
-        ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)] sm:text-xl">
+          PrintForge Self-Service Kiosk
+        </h1>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="flex min-w-0 flex-col gap-3.5">
           <ServicePresetGrid
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}
-            quantitiesById={quantitiesById}
-            totalDurationMinutes={totalDurationMinutes}
-            onAdjustPreset={handleAdjustPreset}
+            onConfigurePreset={handleConfigurePreset}
           />
 
           <CustomJobEntry
-            totalDurationMinutes={totalDurationMinutes}
-            draft={pendingCustomDraft}
-            onDraftChange={setPendingCustomDraft}
-            onAddCustomJob={handleAddCustomJob}
+            onOpenWithFile={handleOpenWithFile}
+            onOpenCustomCategory={handleOpenCustomCategory}
           />
         </div>
 
-        <JobSubmissionForm
-          batchItems={batchItems}
-          totalDurationMinutes={totalDurationMinutes}
+        <CheckoutCartPanel
+          cartItems={cartItems}
           requesterName={requesterName}
           onRequesterNameChange={setRequesterName}
-          pendingCustomDraft={pendingCustomDraft}
-          onIncludeCustomDraft={handleIncludeCustomDraft}
+          onEditItem={handleEditItem}
           onRemoveItem={handleRemoveItem}
-          onCategorySubmitted={handleCategorySubmitted}
-          onClearBatch={handleClearBatch}
-          onTicketsConfirmed={handleTicketsConfirmed}
-          lastConfirmedTickets={lastConfirmedTickets}
-          onDismissConfirmation={handleDismissConfirmation}
+          onClearCart={handleClearCart}
+          onCheckoutSuccess={handleCheckoutSuccess}
         />
       </div>
 
@@ -346,27 +263,44 @@ export function StudentStation() {
         onClearMyTickets={handleClearMyTickets}
       />
 
-      {batchItems.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-[var(--accent-primary)] bg-[var(--bg-panel)] px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
+      {cartItems.length > 0 ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-[var(--brand-amber)] bg-[var(--bg-panel)] px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                {totalItemCount} {totalItemCount === 1 ? 'item' : 'items'} in
-                batch
+                {cartItems.length} {cartItems.length === 1 ? 'job' : 'jobs'} in
+                cart
               </p>
               <p className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
-                {totalDurationMinutes} / {MAX_BATCH_BURST_MINUTES} min est.
+                {totalDurationMinutes} min · {formatPhp(totalPricePhp)}
               </p>
             </div>
             <button
               type="button"
-              onClick={scrollToBatchSummary}
+              onClick={scrollToCheckoutCart}
               className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
             >
-              Review &amp; Submit
+              Review &amp; Checkout
             </button>
           </div>
         </div>
+      ) : null}
+
+      {drawerState ? (
+        <JobConfigDrawer
+          key={drawerState.key}
+          draft={drawerState.draft}
+          onClose={() => setDrawerState(null)}
+          onSave={handleSaveDrawer}
+          onRemoveItem={handleRemoveItem}
+        />
+      ) : null}
+
+      {claimStub ? (
+        <ClaimStubModal
+          receipt={claimStub}
+          onClose={() => setClaimStub(null)}
+        />
       ) : null}
     </main>
   )

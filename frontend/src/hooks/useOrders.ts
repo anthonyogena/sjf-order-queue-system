@@ -6,15 +6,20 @@ import {
 } from '@tanstack/react-query'
 import {
   cancelOrder,
+  checkoutOrders,
   completeOrder,
   createOrder,
+  getArchivedOrders,
   getOrderQueue,
   getQueueMetrics,
   listOrders,
+  pickupOrder,
   startOrder,
 } from '../api/orders'
 import type { ApiError } from '../api/orders'
 import type {
+  CheckoutRequestPayload,
+  CheckoutResponse,
   CreateOrderRequest,
   Order,
   OrderStatus,
@@ -33,6 +38,7 @@ export const orderKeys = {
   list: (status?: OrderStatus) =>
     status ? ([...orderKeys.lists(), status] as const) : orderKeys.lists(),
   queue: () => [...orderKeys.all, 'queue'] as const,
+  archive: () => [...orderKeys.all, 'archive'] as const,
   metrics: () => [...orderKeys.all, 'metrics'] as const,
 }
 
@@ -57,6 +63,14 @@ export function useQueueMetrics() {
     queryKey: orderKeys.metrics(),
     queryFn: getQueueMetrics,
     refetchInterval: 3000,
+  })
+}
+
+export function useArchivedOrders() {
+  return useQuery<Order[], ApiError | Error>({
+    queryKey: orderKeys.archive(),
+    queryFn: getArchivedOrders,
+    refetchInterval: 5000,
   })
 }
 
@@ -97,6 +111,22 @@ export function useCreateOrder() {
   })
 }
 
+export interface CheckoutMutationVariables {
+  payload: CheckoutRequestPayload
+  files: File[]
+}
+
+export function useCheckoutOrders() {
+  const queryClient = useQueryClient()
+
+  return useMutation<CheckoutResponse, ApiError | Error, CheckoutMutationVariables>({
+    mutationFn: ({ payload, files }) => checkoutOrders(payload, files),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orderKeys.all })
+    },
+  })
+}
+
 export function useStartOrder() {
   return useOrderAction(startOrder)
 }
@@ -107,4 +137,8 @@ export function useCompleteOrder() {
 
 export function useCancelOrder() {
   return useOrderAction(cancelOrder)
+}
+
+export function usePickupOrder() {
+  return useOrderAction(pickupOrder)
 }

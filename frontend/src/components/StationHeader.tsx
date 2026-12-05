@@ -1,24 +1,22 @@
-import { Printer, SlidersHorizontal, Wrench } from 'lucide-react'
+import { HelpCircle, LogOut, Printer, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import type { MouseEvent } from 'react'
-import { ServiceStatusBadge } from './ServiceStatusBadge'
-
-export type AppRoute = '/' | '/operator'
+import type { StaffSession } from '../types/order'
+import type { AppRoute } from '../utils/routes'
+import { PrintForgeBrand } from './PrintForgeBrand'
 
 interface StationHeaderProps {
   currentPath: AppRoute
   onNavigate: (path: AppRoute) => void
+  staffSession: StaffSession | null
+  onSignOut: () => void
 }
 
-const NAV_ITEMS: ReadonlyArray<{
-  path: AppRoute
-  label: string
-  Icon: typeof Printer
-}> = [
-  { path: '/', label: 'Student Station', Icon: Printer },
-  { path: '/operator', label: 'Technician Dashboard', Icon: SlidersHorizontal },
-]
-
-export function StationHeader({ currentPath, onNavigate }: StationHeaderProps) {
+export function StationHeader({
+  currentPath,
+  onNavigate,
+  staffSession,
+  onSignOut,
+}: StationHeaderProps) {
   function handleLinkClick(
     event: MouseEvent<HTMLAnchorElement>,
     path: AppRoute,
@@ -38,53 +36,127 @@ export function StationHeader({ currentPath, onNavigate }: StationHeaderProps) {
   }
 
   return (
-    <header className="shell-rail border-b border-[var(--border-shell)] bg-[var(--bg-shell)] text-[var(--ink-on-shell)]">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-2.5 sm:px-6 sm:py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <a
-            href="/"
-            onClick={(e) => handleLinkClick(e, '/')}
-            className="touch-target inline-flex items-center gap-2 rounded text-sm font-semibold tracking-tight text-[var(--ink-on-shell)] no-underline hover:opacity-90 sm:text-base"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded border border-[var(--border-shell)] bg-[var(--bg-shell-elevated)] text-[var(--mark-workshop)]">
-              <Wrench className="size-3.5" aria-hidden="true" />
-            </span>
-            <span className="truncate">Campus Print, 3D &amp; CNC Lab</span>
-          </a>
-
-          <ServiceStatusBadge />
-        </div>
+    <header className="border-b-2 border-[var(--brand-amber)] bg-[var(--bg-panel)] text-[var(--ink-primary)]">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+        <a
+          href="/"
+          onClick={(e) => handleLinkClick(e, '/')}
+          aria-label="PrintForge Self-Service Kiosk"
+          className="touch-target inline-flex min-w-0 items-center rounded py-1 no-underline transition-opacity hover:opacity-90"
+        >
+          <PrintForgeBrand variant="lockup" size="sm" />
+        </a>
 
         <nav aria-label="Workspace" className="w-full sm:w-auto">
-          <ul role="list" className="m-0 flex list-none items-center gap-1.5 p-0">
-            {NAV_ITEMS.map(({ path, label, Icon }) => {
-              const isCurrent = currentPath === path
-              return (
-                <li key={path} className="flex-1 sm:flex-none">
+          <ul
+            role="list"
+            className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0"
+          >
+            {currentPath !== '/' ? (
+              <li>
+                <a
+                  href="/"
+                  onClick={(e) => handleLinkClick(e, '/')}
+                  className="touch-target inline-flex items-center justify-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] no-underline transition-colors hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <Printer
+                    className="size-3.5 shrink-0 text-[var(--brand-amber)]"
+                    aria-hidden="true"
+                  />
+                  <span>Kiosk</span>
+                </a>
+              </li>
+            ) : null}
+
+            <li>
+              <a
+                href="/how-it-works"
+                aria-current={currentPath === '/how-it-works' ? 'page' : undefined}
+                onClick={(e) => handleLinkClick(e, '/how-it-works')}
+                className={`touch-target inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium no-underline transition-colors ${
+                  currentPath === '/how-it-works'
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] font-semibold text-white'
+                    : 'border-[var(--border-control)] bg-[var(--bg-panel)] text-[var(--ink-primary)] hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                <HelpCircle
+                  className={`size-3.5 shrink-0 ${
+                    currentPath === '/how-it-works'
+                      ? 'text-[var(--mark-gold)]'
+                      : 'text-[var(--brand-amber)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>How Queue Order Works</span>
+              </a>
+            </li>
+
+            {staffSession ? (
+              <>
+                <li>
+                  <span className="inline-flex h-9 items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 font-mono text-xs font-semibold text-[var(--ink-primary)]">
+                    <ShieldCheck
+                      className="size-3.5 shrink-0 text-[var(--status-completed-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>{staffSession.staffId}</span>
+                  </span>
+                </li>
+
+                <li>
                   <a
-                    href={path}
-                    aria-current={isCurrent ? 'page' : undefined}
-                    onClick={(e) => handleLinkClick(e, path)}
-                    className={`touch-target relative inline-flex w-full items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium no-underline transition-colors sm:w-auto ${
-                      isCurrent
-                        ? 'border-[var(--bg-panel)] bg-[var(--bg-panel)] font-semibold text-[var(--ink-primary)]'
-                        : 'border-[var(--border-shell)] bg-[var(--bg-shell-elevated)] text-[var(--ink-shell-muted)] hover:bg-[var(--bg-shell-hover)] hover:text-[var(--ink-on-shell)]'
+                    href="/staff"
+                    aria-current={currentPath === '/staff' ? 'page' : undefined}
+                    onClick={(e) => handleLinkClick(e, '/staff')}
+                    className={`touch-target inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium no-underline transition-colors ${
+                      currentPath === '/staff'
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] font-semibold text-white'
+                        : 'border-[var(--border-control)] bg-[var(--bg-panel)] text-[var(--ink-primary)] hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
-                    <Icon
+                    <SlidersHorizontal
                       className={`size-3.5 shrink-0 ${
-                        isCurrent
-                          ? 'text-[var(--accent-primary)]'
-                          : 'text-[var(--mark-workshop)]'
+                        currentPath === '/staff'
+                          ? 'text-[var(--mark-gold)]'
+                          : 'text-[var(--brand-amber)]'
                       }`}
                       aria-hidden="true"
                     />
-                    <span className="truncate">{label}</span>
+                    <span>Staff Console</span>
                   </a>
                 </li>
-              )
-            })}
+
+                <li>
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="touch-target inline-flex items-center justify-center gap-1.5 rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--status-cancel-border)] hover:bg-[var(--status-cancel-bg)] hover:text-[var(--status-cancel-ink)]"
+                  >
+                    <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Sign Out</span>
+                  </button>
+                </li>
+              </>
+            ) : (
+              <li>
+                <a
+                  href="/staff"
+                  aria-current={currentPath === '/staff' ? 'page' : undefined}
+                  onClick={(e) => handleLinkClick(e, '/staff')}
+                  className={`touch-target inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium no-underline transition-colors ${
+                    currentPath === '/staff'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] font-semibold text-white'
+                      : 'border-[var(--accent-primary)] bg-[var(--accent-primary)] font-semibold text-white hover:bg-[var(--accent-primary-hover)]'
+                  }`}
+                >
+                  <ShieldCheck
+                    className="size-3.5 shrink-0 text-[var(--mark-gold)]"
+                    aria-hidden="true"
+                  />
+                  <span>Staff Sign In</span>
+                </a>
+              </li>
+            )}
           </ul>
         </nav>
       </div>

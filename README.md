@@ -1,11 +1,12 @@
-# Campus Print, 3D Printing & CNC Lab Queue
+# PrintForge — Print, 3D Printing & CNC Lab Queue
 
 A campus lab job queue for **document printing, photo batches, 3D printing, and CNC milling**, powered by **pure non-preemptive Shortest Job First (SJF)** scheduling. Short jobs such as a two-page handout clear the queue immediately, while longer 3D prints or thesis bindings wait for an off-peak gap instead of being artificially aged forward.
 
-The application exposes two routes:
+The application exposes three routes:
 
-- `/` — **Student Self-Service Station**: choose lab presets, build a batch, submit jobs, and track your tickets.
-- `/operator` — **Lab Technician Dashboard**: monitor the SJF queue, start/complete/cancel jobs, and view queue KPIs.
+- `/` — **PrintForge Self-Service Kiosk**: choose lab presets, build a batch, submit jobs, and track your tickets.
+- `/how-it-works` — **How Queue Order Works**: visual guide to PrintForge's pure SJF ordering, category burst formulas, and OS metrics.
+- `/staff` — **PrintForge Staff Console** (`/operator` redirects to `/staff`): Staff ID + Passcode sign-in gate to monitor the SJF queue, start/complete/cancel jobs, and view queue KPIs.
 
 ---
 
@@ -73,13 +74,18 @@ Base URL: `http://localhost:8080/api`
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
+| `POST` | `/auth/staff/login` | Authenticate with Staff ID + Passcode to obtain a Bearer token |
 | `POST` | `/orders` | Create a new `PENDING` lab job |
+| `POST` | `/orders/checkout` | Submit multi-job `multipart/form-data` checkout with optional file uploads |
 | `GET` | `/orders` | List orders by `?status=` (defaults to `PENDING`) |
 | `GET` | `/orders/queue` | Fetch `PENDING` jobs sorted by pure non-preemptive SJF |
-| `PATCH` | `/orders/{id}/start` | Transition `PENDING` → `IN_PROGRESS` |
-| `PATCH` | `/orders/{id}/complete` | Transition `IN_PROGRESS` → `COMPLETED` |
-| `PATCH` | `/orders/{id}/cancel` | Cancel a `PENDING` job (`CANCELLED`) |
-| `GET` | `/orders/metrics` | Queue counts plus average wait and turnaround minutes |
+| `GET` | `/orders/{id}/file` | Download uploaded job file (Staff Bearer auth required) |
+| `PATCH` | `/orders/{id}/start` | Transition `PENDING` → `IN_PROGRESS` (Staff Bearer auth required) |
+| `PATCH` | `/orders/{id}/complete` | Transition `IN_PROGRESS` → `COMPLETED` (Staff Bearer auth required) |
+| `PATCH` | `/orders/{id}/pickup` | Confirm counter pickup (`COMPLETED` → `PICKED_UP`, Staff Bearer auth required) |
+| `PATCH` | `/orders/{id}/cancel` | Cancel a `PENDING` job (`CANCELLED`, Staff Bearer auth required) |
+| `GET` | `/orders/archive` | List `PICKED_UP` and `CANCELLED` orders sorted by most recent activity |
+| `GET` | `/orders/metrics` | Queue counts, OS wait/turnaround averages, and collected PHP (`₱`) revenue |
 
 ### Sample Payloads
 

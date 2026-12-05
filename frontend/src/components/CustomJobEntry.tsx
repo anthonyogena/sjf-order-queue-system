@@ -1,316 +1,151 @@
-import { AlertCircle, FilePlus2 } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { AlertCircle, FileUp, SlidersHorizontal } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { JOB_CATEGORIES, type JobCategory } from '../data/labPresets'
 import {
-  CATEGORY_GUIDANCE,
-  JOB_CATEGORIES,
-  MAX_BATCH_BURST_MINUTES,
-  type JobCategory,
-} from '../data/labPresets'
-
-export interface CustomDraftSnapshot {
-  filename: string
-  category: JobCategory
-  durationText: string
-}
+  detectCategoryFromFilename,
+  FILE_INPUT_ACCEPT,
+  isAcceptedFileExtension,
+} from '../utils/pricing'
 
 interface CustomJobEntryProps {
-  totalDurationMinutes: number
-  draft: CustomDraftSnapshot
-  onDraftChange: (next: CustomDraftSnapshot) => void
-  onAddCustomJob: (item: {
-    name: string
-    category: JobCategory
-    burstMinutes: number
-  }) => void
-}
-
-interface CustomErrors {
-  filename?: string
-  duration?: string
+  onOpenWithFile: (file: File, detectedCategory: JobCategory) => void
+  onOpenCustomCategory: (category: JobCategory) => void
 }
 
 export function CustomJobEntry({
-  totalDurationMinutes,
-  draft,
-  onDraftChange,
-  onAddCustomJob,
+  onOpenWithFile,
+  onOpenCustomCategory,
 }: CustomJobEntryProps) {
-  const baseId = useId()
-  const filenameId = `${baseId}-filename`
-  const categoryId = `${baseId}-category`
-  const durationId = `${baseId}-duration`
-  const fileHelpId = `${baseId}-file-help`
-  const durationHelpId = `${baseId}-duration-help`
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [isDragActive, setIsDragActive] = useState(false)
+  const [fileError, setFileError] = useState<string | null>(null)
 
-  const filenameRef = useRef<HTMLInputElement>(null)
-  const durationRef = useRef<HTMLInputElement>(null)
-
-  const [errors, setErrors] = useState<CustomErrors>({})
-
-  const remainingMinutes = Math.max(
-    0,
-    MAX_BATCH_BURST_MINUTES - totalDurationMinutes,
-  )
-  const guidance = CATEGORY_GUIDANCE[draft.category]
-
-  function clearError(field: keyof CustomErrors) {
-    setErrors((prev) => {
-      if (!prev[field]) {
-        return prev
-      }
-      const next = { ...prev }
-      delete next[field]
-      return next
-    })
-  }
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    const trimmedName = draft.filename.trim()
-    const trimmedDuration = draft.durationText.trim()
-    const parsedDuration = Number(trimmedDuration)
-    const nextErrors: CustomErrors = {}
-
-    if (trimmedName.length === 0) {
-      nextErrors.filename = `Enter a filename or job label (e.g., ${guidance.placeholderFile}).`
-    }
-
-    if (!/^\d+$/.test(trimmedDuration) || parsedDuration < 1) {
-      nextErrors.duration = 'Enter a whole number of minutes (at least 1).'
-    } else if (parsedDuration > MAX_BATCH_BURST_MINUTES) {
-      nextErrors.duration = `Single job duration cannot exceed ${MAX_BATCH_BURST_MINUTES} minutes.`
-    } else if (totalDurationMinutes + parsedDuration > MAX_BATCH_BURST_MINUTES) {
-      nextErrors.duration = `Exceeds the ${MAX_BATCH_BURST_MINUTES}-minute batch cap (${remainingMinutes} min remaining).`
-    }
-
-    if (nextErrors.filename || nextErrors.duration) {
-      setErrors(nextErrors)
-      if (nextErrors.filename) {
-        filenameRef.current?.focus()
-      } else if (nextErrors.duration) {
-        durationRef.current?.focus()
-      }
+  function handleSelectedFile(file: File | null) {
+    if (!file) {
       return
     }
-
-    onAddCustomJob({
-      name: trimmedName,
-      category: draft.category,
-      burstMinutes: parsedDuration,
-    })
-
-    onDraftChange({
-      filename: '',
-      category: draft.category,
-      durationText: '',
-    })
-    setErrors({})
+    if (!isAcceptedFileExtension(file.name)) {
+      setFileError(
+        `Unsupported file "${file.name}". Drop a .pdf, .docx, .png, .jpg, .stl, .3mf, .obj, .gcode, .dxf, or .step file.`,
+      )
+      return
+    }
+    const detected = detectCategoryFromFilename(file.name) ?? 'Document Print'
+    setFileError(null)
+    onOpenWithFile(file, detected)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
   }
-
-  const inputClass = (hasError: boolean) =>
-    `min-h-11 w-full rounded-md border bg-[var(--bg-panel)] px-3 py-2 text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors sm:text-sm ${
-      hasError
-        ? 'border-[var(--border-error-strong)]'
-        : 'border-[var(--border-control)] hover:border-[var(--border-control-hover)]'
-    }`
 
   return (
     <section
       aria-labelledby="custom-job-heading"
       className="min-w-0 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-3.5 py-2">
         <div className="flex items-center gap-2">
-          <FilePlus2
-            className="size-4 text-[var(--accent-primary)]"
+          <FileUp
+            className="size-4 text-[var(--brand-amber)]"
             aria-hidden="true"
           />
           <h2
             id="custom-job-heading"
-            className="text-base font-semibold tracking-tight text-[var(--ink-primary)]"
+            className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
           >
-            Custom File or Machine Job
+            Custom File or Machine Job Builder
           </h2>
         </div>
         <span className="text-xs text-[var(--ink-muted)]">
-          Accepted: {guidance.acceptedFiles}
+          Auto-detects machine category &amp; specs from file extension
         </span>
       </div>
 
-      <div className="p-4">
-      {remainingMinutes === 0 ? (
+      <div className="space-y-3 p-3.5">
         <div
-          role="status"
-          className="mb-3 flex items-start gap-2 rounded-md border border-[var(--status-pending-border)] bg-[var(--status-pending-bg)] px-3 py-2 text-xs text-[var(--status-pending-ink)]"
+          onDragOver={(e) => {
+            e.preventDefault()
+            setIsDragActive(true)
+          }}
+          onDragLeave={() => setIsDragActive(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setIsDragActive(false)
+            handleSelectedFile(e.dataTransfer.files?.[0] ?? null)
+          }}
+          className={`flex flex-col items-center justify-between gap-3 rounded-lg border-2 border-dashed p-4 text-center transition-colors sm:flex-row sm:text-left ${
+            isDragActive
+              ? 'border-[var(--brand-amber)] bg-amber-50/70'
+              : 'border-[var(--border-control)] bg-[var(--bg-well)]'
+          }`}
         >
-          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            Batch is at the {MAX_BATCH_BURST_MINUTES}-minute limit. Remove an
-            item from the batch summary to add another custom file.
-          </span>
-        </div>
-      ) : null}
-
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        aria-labelledby="custom-job-heading"
-        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_175px_150px_auto] xl:items-start"
-      >
-        <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2 xl:col-span-1">
-          <label
-            htmlFor={filenameId}
-            className="text-xs font-medium text-[var(--ink-primary)]"
-          >
-            Filename or Job Name{' '}
-            <span
-              aria-hidden="true"
-              className="text-[var(--status-cancel-ink)]"
-            >
-              *
-            </span>
-          </label>
-          <span id={fileHelpId} className="text-[11px] text-[var(--ink-muted)]">
-            Supported: {guidance.acceptedFiles}
-          </span>
           <input
-            ref={filenameRef}
-            id={filenameId}
-            name="customFilename"
-            type="text"
-            required
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="next"
-            placeholder={guidance.placeholderFile}
-            value={draft.filename}
-            onChange={(e) => {
-              onDraftChange({ ...draft, filename: e.target.value })
-              clearError('filename')
-            }}
-            aria-invalid={Boolean(errors.filename)}
-            aria-describedby={
-              errors.filename ? `${fileHelpId} ${filenameId}-error` : fileHelpId
-            }
-            className={inputClass(Boolean(errors.filename))}
-          />
-          {errors.filename ? (
-            <p
-              id={`${filenameId}-error`}
-              className="text-xs text-[var(--status-cancel-ink)]"
-            >
-              {errors.filename}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <label
-            htmlFor={categoryId}
-            className="text-xs font-medium text-[var(--ink-primary)]"
-          >
-            Machine / Service Category
-          </label>
-          <span className="text-[11px] text-[var(--ink-muted)]">
-            Determines lab queue bay
-          </span>
-          <select
-            id={categoryId}
-            name="customCategory"
-            value={draft.category}
+            ref={fileInputRef}
+            type="file"
+            accept={FILE_INPUT_ACCEPT}
+            aria-label="Select local job file"
             onChange={(e) =>
-              onDraftChange({ ...draft, category: e.target.value as JobCategory })
+              handleSelectedFile(e.target.files?.[0] ?? null)
             }
-            className={inputClass(false)}
-          >
-            {JOB_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor={durationId}
-              className="text-xs font-medium text-[var(--ink-primary)]"
-            >
-              Est. Duration (min){' '}
-              <span
-                aria-hidden="true"
-                className="text-[var(--status-cancel-ink)]"
-              >
-                *
-              </span>
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                onDraftChange({
-                  ...draft,
-                  durationText: String(guidance.suggestedMinutes),
-                })
-                clearError('duration')
-              }}
-              className="rounded border border-[var(--status-in-progress-border)] bg-[var(--status-in-progress-bg)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--status-in-progress-ink)] hover:opacity-90"
-            >
-              Use {guidance.suggestedMinutes}m
-            </button>
-          </div>
-          <span
-            id={durationHelpId}
-            className="text-[11px] text-[var(--ink-muted)]"
-          >
-            {guidance.durationGuide}
-          </span>
-          <input
-            ref={durationRef}
-            id={durationId}
-            name="customDurationMinutes"
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            enterKeyHint="done"
-            required
-            placeholder={String(guidance.suggestedMinutes)}
-            value={draft.durationText}
-            onChange={(e) => {
-              onDraftChange({ ...draft, durationText: e.target.value })
-              clearError('duration')
-            }}
-            aria-invalid={Boolean(errors.duration)}
-            aria-describedby={
-              errors.duration
-                ? `${durationHelpId} ${durationId}-error`
-                : durationHelpId
-            }
-            className={`${inputClass(Boolean(errors.duration))} font-mono tabular-nums`}
+            className="visually-hidden"
           />
-          {errors.duration ? (
-            <p
-              id={`${durationId}-error`}
-              className="text-xs text-[var(--status-cancel-ink)]"
-            >
-              {errors.duration}
-            </p>
-          ) : null}
-        </div>
 
-        <div className="flex flex-col gap-1.5 md:col-span-2 xl:col-span-1 xl:pt-[42px]">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--mark-gold)]">
+              <FileUp className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--ink-primary)] sm:text-sm">
+                Drop a file here or choose from device
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                .pdf · .docx · .png · .jpg · .stl · .3mf · .gcode · .dxf
+              </p>
+            </div>
+          </div>
+
           <button
-            type="submit"
-            disabled={remainingMinutes === 0}
-            className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--border-control)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-well)] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="touch-target inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
           >
-            Add Custom Job
+            <FileUp className="size-3.5 text-[var(--mark-gold)]" aria-hidden="true" />
+            <span>Select File &amp; Configure</span>
           </button>
         </div>
-      </form>
+
+        {fileError ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-[var(--border-error-strong)] bg-[var(--status-cancel-bg)] px-3 py-2 text-xs text-[var(--status-cancel-ink)]"
+          >
+            <AlertCircle
+              className="mt-0.5 size-3.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 wrap-anywhere">{fileError}</span>
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-medium text-[var(--ink-muted)]">
+            Or configure without a file:
+          </span>
+          {JOB_CATEGORIES.map((category) => (
+            <button
+              key={category}
+              type="button"
+              onClick={() => onOpenCustomCategory(category)}
+              className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-selected)]"
+            >
+              <SlidersHorizontal
+                className="size-3 text-[var(--brand-amber)]"
+                aria-hidden="true"
+              />
+              <span>{category}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   )

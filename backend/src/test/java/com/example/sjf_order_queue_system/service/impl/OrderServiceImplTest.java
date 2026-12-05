@@ -1,12 +1,17 @@
 package com.example.sjf_order_queue_system.service.impl;
 
+import com.example.sjf_order_queue_system.dto.CheckoutItemRequest;
+import com.example.sjf_order_queue_system.dto.CheckoutRequest;
+import com.example.sjf_order_queue_system.dto.CheckoutResponse;
 import com.example.sjf_order_queue_system.dto.OrderRequest;
 import com.example.sjf_order_queue_system.dto.OrderResponse;
 import com.example.sjf_order_queue_system.dto.QueueMetricsResponse;
 import com.example.sjf_order_queue_system.entity.Order;
+import com.example.sjf_order_queue_system.entity.enums.JobCategory;
 import com.example.sjf_order_queue_system.entity.enums.OrderStatus;
 import com.example.sjf_order_queue_system.mapper.OrderMapper;
 import com.example.sjf_order_queue_system.repository.OrderRepository;
+import com.example.sjf_order_queue_system.service.FileStorageService;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,15 +19,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,6 +38,9 @@ class OrderServiceImplTest {
 
     @Mock
     private OrderRepository orderRepository;
+
+    @Mock
+    private FileStorageService fileStorageService;
 
     private OrderServiceImpl orderService;
 
@@ -40,7 +51,7 @@ class OrderServiceImplTest {
     @BeforeEach
     void setUp() {
         OrderMapper orderMapper = new OrderMapper();
-        orderService = new OrderServiceImpl(orderRepository, orderMapper, fixedClock);
+        orderService = new OrderServiceImpl(orderRepository, orderMapper, fileStorageService, fixedClock);
     }
 
     @Test
@@ -265,5 +276,143 @@ class OrderServiceImplTest {
         QueueMetricsResponse metrics = orderService.getMetrics();
 
         assertEquals(0.0, metrics.averageTurnaroundMinutes(), 0.001);
+    }
+
+    @Test
+    void lifecycleActions_RecordStaffAttributionWhenProvided() {
+        LocalDateTime now = LocalDateTime.now(fixedClock);
+        Order order = Order.builder()
+                .id(7L).customerName("Maya")
+                .orderItems(List.of("1x Bracket"))
+                .estimatedPrepTime(15)
+                .status(OrderStatus.PENDING)
+                .createdAt(now.minusMinutes(5))
+                .build();
+        when(orderRepository.findById(7L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OrderResponse started = orderService.startOrder(7L, "  TECH-01  ");
+        assertEquals("TECH-01", started.startedBy());
+
+        OrderResponse completed = orderService.completeOrder(7L, "TECH-02");
+        assertEquals("TECH-01", completed.startedBy());
+        assertEquals("TECH-02", completed.completedBy());
+
+        Order cancellable = Order.builder()
+                .id(8L).customerName("Leo")
+                .orderItems(List.of("1x Handout"))
+                .estimatedPrepTime(2)
+                .status(OrderStatus.PENDING)
+                .createdAt(now)
+                .build();
+        when(orderRepository.findById(8L)).thenReturn(Optional.of(cancellable));
+
+        OrderResponse cancelled = orderService.cancelOrder(8L, "TECH-03");
+        assertEquals("TECH-03", cancelled.cancelledBy());
+    }
+
+    @Test
+    void checkout_SplitsMultiItemOrderAndComputesPureSjfPositions() {
+        AtomicLong seq = new AtomicLong(1L);
+        when(orderRepository.saveAll(anyList())).thenAnswer(inv -> {
+            List<Order> items = inv.getArgument(0);
+            for (Order item : items) {
+                if (item.getId() == null) {
+                    item.setId(seq.getAndIncrement());
+                }
+            }
+            return items;
+        });
+        when(orderRepository.findByStatus(OrderStatus.PENDING)).thenReturn(List.of());
+
+        CheckoutRequest request = new CheckoutRequest(
+                "   ",
+                List.of(
+                        new CheckoutItemRequest("gear.stl", JobCategory.THREE_D_PRINT, "PLA · 40g · Standard", 40, new BigDecimal("370.00"), null),
+                        new CheckoutItemRequest("notes.pdf", JobCategory.DOCUMENT_PRINT, "8 pages × 1 copy · B&W · A4", 1, new BigDecimal("24.00"), null)
+                )
+        );
+
+        CheckoutResponse response = orderService.checkout(request, List.of());
+
+        assertEquals("BATCH-101", response.batchCode());
+        assertEquals("Station Guest", response.customerName());
+        assertEquals(new BigDecimal("394.00"), response.totalPrice());
+        assertEquals(41, response.totalEstimatedMinutes());
+        assertEquals(2, response.tickets().size());
+        // 40-min 3D print is queued at #2 behind the 1-min PDF at #1
+        assertEquals(2, response.tickets().get(0).queuePosition());
+        assertEquals(1, response.tickets().get(1).queuePosition());
+        assertEquals("BATCH-101", response.tickets().get(0).order().batchCode());
+        assertEquals("BATCH-101", response.tickets().get(1).order().batchCode());
+    }
+
+    @Test
+    void pickupOrder_SetsPickedUpAtAndBy_AndRejectsNonCompleted() {
+        LocalDateTime now = LocalDateTime.now(fixedClock);
+        Order completed = Order.builder()
+                .id(15L).customerName("Maya")
+                .orderItems(List.of("notes.pdf (Document Print)"))
+                .estimatedPrepTime(2)
+                .price(new BigDecimal("30.00"))
+                .status(OrderStatus.COMPLETED)
+                .createdAt(now.minusMinutes(10))
+                .startedAt(now.minusMinutes(8))
+                .completedAt(now.minusMinutes(6))
+                .build();
+        when(orderRepository.findById(15L)).thenReturn(Optional.of(completed));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OrderResponse pickedUp = orderService.pickupOrder(15L, "TECH-04");
+        assertEquals(OrderStatus.PICKED_UP, pickedUp.status());
+        assertEquals(fixedInstant, pickedUp.pickedUpAt());
+        assertEquals("TECH-04", pickedUp.pickedUpBy());
+
+        Order pending = Order.builder()
+                .id(16L).customerName("Dan")
+                .orderItems(List.of("part.stl (3D Print)"))
+                .estimatedPrepTime(45)
+                .status(OrderStatus.PENDING)
+                .createdAt(now)
+                .build();
+        when(orderRepository.findById(16L)).thenReturn(Optional.of(pending));
+        assertThrows(IllegalStateException.class, () -> orderService.pickupOrder(16L, "TECH-04"));
+    }
+
+    @Test
+    void getMetrics_IncludesPickedUpOrdersAndCollectedRevenueExcludingCancelled() {
+        LocalDateTime base = LocalDateTime.now(fixedClock);
+        Order completed = Order.builder()
+                .id(1L).customerName("A").orderItems(List.of("1x A"))
+                .estimatedPrepTime(2).price(new BigDecimal("50.00"))
+                .status(OrderStatus.COMPLETED)
+                .createdAt(base.minusMinutes(10))
+                .startedAt(base.minusMinutes(8))
+                .completedAt(base)
+                .build();
+        Order pickedUp = Order.builder()
+                .id(2L).customerName("B").orderItems(List.of("1x B"))
+                .estimatedPrepTime(4).price(new BigDecimal("150.00"))
+                .status(OrderStatus.PICKED_UP)
+                .createdAt(base.minusMinutes(16))
+                .startedAt(base.minusMinutes(12))
+                .completedAt(base)
+                .pickedUpAt(fixedInstant)
+                .build();
+        when(orderRepository.countByStatus(OrderStatus.PENDING)).thenReturn(1L);
+        when(orderRepository.countByStatus(OrderStatus.IN_PROGRESS)).thenReturn(1L);
+        when(orderRepository.findByStatus(OrderStatus.COMPLETED)).thenReturn(List.of(completed));
+        when(orderRepository.findByStatus(OrderStatus.PICKED_UP)).thenReturn(List.of(pickedUp));
+
+        QueueMetricsResponse metrics = orderService.getMetrics();
+
+        assertEquals(1L, metrics.pendingCount());
+        assertEquals(1L, metrics.inProgressCount());
+        assertEquals(1L, metrics.completedCount());
+        assertEquals(1L, metrics.pickedUpCount());
+        assertEquals(180.0, metrics.averageWaitingTimeSeconds(), 0.001);
+        assertEquals(780.0, metrics.averageTurnaroundTimeSeconds(), 0.001);
+        assertEquals(new BigDecimal("150.00"), metrics.collectedRevenuePhp());
+        assertEquals(new BigDecimal("200.00"), metrics.totalRevenuePhp());
     }
 }

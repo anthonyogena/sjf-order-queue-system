@@ -162,9 +162,9 @@ export function PosOrderForm() {
       noValidate
       onSubmit={handleSubmit}
       aria-labelledby="manual-intake-heading"
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3.5"
     >
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1">
         <label
           htmlFor={requesterNameId}
           className="text-xs font-medium text-[var(--ink-primary)]"
@@ -186,7 +186,7 @@ export function PosOrderForm() {
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1">
         <label
           htmlFor={itemsId}
           className="text-xs font-medium text-[var(--ink-primary)]"
@@ -196,9 +196,6 @@ export function PosOrderForm() {
             *
           </span>
         </label>
-        <span id={itemsHintId} className="text-[11px] text-[var(--ink-muted)]">
-          One job item or filename per line (commas are preserved).
-        </span>
         <textarea
           ref={itemsRef}
           id={itemsId}
@@ -214,10 +211,16 @@ export function PosOrderForm() {
           }
           className={fieldClass(Boolean(errors.items))}
         />
+        <span
+          id={itemsHintId}
+          className="text-[11px] leading-snug text-[var(--ink-muted)]"
+        >
+          One job item or filename per line (commas are preserved).
+        </span>
         {errors.items ? (
           <p
             id={`${itemsId}-error`}
-            className="text-xs text-[var(--status-cancel-ink)]"
+            className="text-xs text-[var(--status-cancel-ink)] wrap-anywhere"
           >
             {errors.items}
           </p>
@@ -258,7 +261,7 @@ export function PosOrderForm() {
         <div
           role="group"
           aria-label="Quick duration presets"
-          className="grid grid-cols-3 gap-1.5 pt-0.5"
+          className="grid grid-cols-5 gap-1.5 pt-0.5"
         >
           {DURATION_PRESETS.map((minutes) => {
             const isSelected = durationMinutes.trim() === String(minutes)
@@ -274,7 +277,7 @@ export function PosOrderForm() {
                     String(minutes),
                   )
                 }
-                className={`touch-target rounded border px-2 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
+                className={`touch-target rounded border px-1.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
                   isSelected
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
                     : 'border-[var(--border-control)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:border-[var(--border-control-hover)]'
@@ -289,7 +292,7 @@ export function PosOrderForm() {
         {errors.durationMinutes ? (
           <p
             id={`${durationId}-error`}
-            className="text-xs text-[var(--status-cancel-ink)]"
+            className="text-xs text-[var(--status-cancel-ink)] wrap-anywhere"
           >
             {errors.durationMinutes}
           </p>
@@ -302,7 +305,9 @@ export function PosOrderForm() {
           className="flex items-start gap-2 rounded-md border border-[var(--border-error-strong)] bg-[var(--status-cancel-bg)] px-3 py-2 text-xs text-[var(--status-cancel-ink)]"
         >
           <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>{requestErrorMessage}</span>
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            {requestErrorMessage}
+          </span>
         </div>
       ) : null}
 
@@ -312,12 +317,12 @@ export function PosOrderForm() {
           aria-live="polite"
           className="flex items-start justify-between gap-2 rounded-md border border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] px-3 py-2 text-xs text-[var(--status-completed-ink)]"
         >
-          <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 items-start gap-2">
             <CheckCircle2
               className="mt-0.5 size-3.5 shrink-0"
               aria-hidden="true"
             />
-            <span>
+            <span className="min-w-0 flex-1 wrap-anywhere">
               Ticket{' '}
               <span className="font-mono font-semibold tabular-nums">
                 #{confirmation.id}
@@ -328,7 +333,7 @@ export function PosOrderForm() {
           <button
             type="button"
             onClick={() => setConfirmation(null)}
-            className="shrink-0 rounded px-1.5 py-0.5 font-medium underline"
+            className="touch-target shrink-0 rounded px-2 font-medium underline"
           >
             Dismiss
           </button>
@@ -338,7 +343,7 @@ export function PosOrderForm() {
       <button
         type="submit"
         disabled={createOrderMutation.isPending}
-        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:text-[var(--ink-muted)]"
       >
         {createOrderMutation.isPending ? (
           <>

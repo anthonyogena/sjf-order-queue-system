@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
-import { getApiErrorMessage, getOrderQueue } from '../api/orders'
+import {
+  downloadOrderFile,
+  getApiErrorMessage,
+  getOrderQueue,
+} from '../api/orders'
 import {
   orderKeys,
   useCancelOrder,
@@ -19,12 +23,12 @@ const PENDING_SKELETON = (
         key={item}
         className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3"
       >
-        <div className="h-3.5 w-16 rounded bg-[var(--bg-subtle)]" />
-        <div className="mt-2 h-4 w-32 rounded bg-[var(--bg-subtle)]" />
-        <div className="mt-1.5 h-3 w-full rounded bg-[var(--bg-subtle)]" />
+        <div className="h-3.5 w-16 rounded bg-[var(--bg-track)]" />
+        <div className="mt-2 h-4 w-32 rounded bg-[var(--bg-track)]" />
+        <div className="mt-1.5 h-3 w-full rounded bg-[var(--bg-track)]" />
         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2">
-          <div className="h-6 rounded bg-[var(--bg-subtle)]" />
-          <div className="h-6 rounded bg-[var(--bg-subtle)]" />
+          <div className="h-6 rounded bg-[var(--bg-track)]" />
+          <div className="h-6 rounded bg-[var(--bg-track)]" />
         </div>
       </div>
     ))}
@@ -49,6 +53,7 @@ export function PendingQueueLane() {
   const [pendingActions, setPendingActions] = useState<
     Record<number, OrderTicketPendingAction>
   >({})
+  const [downloadingIds, setDownloadingIds] = useState<Record<number, true>>({})
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [confirmOutOfOrderId, setConfirmOutOfOrderId] = useState<number | null>(
@@ -162,6 +167,22 @@ export function PendingQueueLane() {
     }
   }, [isInteracting])
 
+  const handleDownloadFile = useCallback(async (order: Order) => {
+    setMutationError(null)
+    setDownloadingIds((prev) => ({ ...prev, [order.id]: true }))
+    try {
+      await downloadOrderFile(order.id, order.originalFileName)
+    } catch (err) {
+      setMutationError(getApiErrorMessage(err))
+    } finally {
+      setDownloadingIds((prev) => {
+        const next = { ...prev }
+        delete next[order.id]
+        return next
+      })
+    }
+  }, [])
+
   const handleMouseEnter = useCallback(() => {
     setIsInteracting(true)
     if (orders && frozenOrders === null) {
@@ -227,8 +248,12 @@ export function PendingQueueLane() {
                 order={order}
                 queueRank={index + 1}
                 pendingAction={pendingActions[order.id] ?? null}
+                isDownloading={Boolean(downloadingIds[order.id])}
                 confirmingOutOfOrder={confirmOutOfOrderId === order.id}
                 isConfirmingCancel={confirmingCancelId === order.id}
+                onDownloadFile={(target) => {
+                  void handleDownloadFile(target)
+                }}
                 onStart={handleRequestStart}
                 onConfirmOutOfOrder={executeStart}
                 onCancelOutOfOrder={handleCancelConfirm}
@@ -245,7 +270,7 @@ export function PendingQueueLane() {
           submissions appear here ordered by shortest estimated duration.
         </div>
       ) : (
-        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-8 text-center text-xs text-[var(--ink-muted)]">
+        <div className="rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           Waiting for connection to restore.
         </div>
       )}

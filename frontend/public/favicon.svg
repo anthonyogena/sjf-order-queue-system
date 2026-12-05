@@ -1,6 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="7" fill="#162131"/>
-  <rect x="7" y="8" width="10" height="3.5" rx="1.25" fill="#fbbf24"/>
-  <rect x="7" y="14.25" width="14" height="3.5" rx="1.25" fill="#93c5fd"/>
-  <rect x="7" y="20.5" width="18" height="3.5" rx="1.25" fill="#f7f5f0"/>
+  <rect width="32" height="32" rx="7" fill="#0F172A"/>
+  <!-- Extruder nozzle assembly -->
+  <path d="M12 5h8v4l-2.5 3.5h-3L12 9V5Z" fill="#F8FAFC"/>
+  <path d="M14.5 12.5h3L16 16l-1.5-3.5Z" fill="#D97706"/>
+  <circle cx="16" cy="18.25" r="1.25" fill="#D97706"/>
+  <!-- Anvil base -->
+  <path d="M6 21h20l-2 3.5H8L6 21Z" fill="#F8FAFC"/>
+  <rect x="7" y="25.5" width="18" height="2.5" rx="1" fill="#D97706"/>
 </svg>
