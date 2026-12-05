@@ -94,19 +94,9 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
       ? Math.round(parsedManualPrice * 100) / 100
       : 0
 
-  function handleCategorySwitch(nextCategory: JobCategory) {
-    setIsCustomQuote(false)
+  function handleStationSwitch(nextCategory: JobCategory) {
     if (nextCategory === specs.category) {
       setValidationError(null)
-      return
-    }
-    setSpecs(getDefaultSpecsForCategory(nextCategory))
-    setNumericDrafts({})
-    setValidationError(null)
-  }
-
-  function handleTargetStationSwitch(nextCategory: JobCategory) {
-    if (nextCategory === specs.category) {
       return
     }
     setSpecs(getDefaultSpecsForCategory(nextCategory))
@@ -297,9 +287,12 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               {isCustomQuote ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
-                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
-                  <span>Custom Quote</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  <Sparkles
+                    className="size-3 shrink-0 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <span>{specs.category} · Custom Quote</span>
                 </span>
               ) : (
                 <CategoryBadge category={specs.category} />
@@ -333,7 +326,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
           }}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 pt-4 pb-6">
             <div className="space-y-1">
               <label
                 htmlFor={customerId}
@@ -349,70 +342,6 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                 onChange={(e) => setCustomerName(e.target.value)}
                 className={inputClass}
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-[var(--ink-primary)]">
-                Attach File (optional)
-              </span>
-              <div className="rounded-lg border border-dashed border-[var(--border-control)] bg-[var(--bg-well)] p-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={FILE_INPUT_ACCEPT}
-                  aria-label="Attach walk-in job file"
-                  onChange={(e) =>
-                    handleFileChosen(e.target.files?.[0] ?? null)
-                  }
-                  className="visually-hidden"
-                />
-
-                {fileName ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Paperclip
-                        className="size-4 shrink-0 text-[var(--brand-amber)]"
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                          {fileName}
-                        </p>
-                        {file ? (
-                          <p className="text-[11px] text-[var(--ink-muted)]">
-                            {formatFileSize(file.size)}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleClearFile}
-                      aria-label="Remove walk-in attached file"
-                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-1 text-[var(--ink-muted)] hover:text-[var(--status-cancel-ink)]"
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-                      <FileUp
-                        className="size-4 text-[var(--brand-amber)]"
-                        aria-hidden="true"
-                      />
-                      <span>Optional ({guidance.acceptedFiles})</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-selected)]"
-                    >
-                      Choose File
-                    </button>
-                  </div>
-                )}
-              </div>
             </div>
 
             <div className="space-y-1">
@@ -434,31 +363,28 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
 
             <div className="space-y-1.5">
               <span className="block text-xs font-medium text-[var(--ink-primary)]">
-                Job Mode / Calculator
+                Intake Mode
               </span>
               <div
                 role="group"
-                aria-label="Job mode calculator"
-                className="grid grid-cols-2 gap-1.5"
+                aria-label="Walk-in intake mode"
+                className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1"
               >
-                {JOB_CATEGORIES.map((category) => {
-                  const selected = !isCustomQuote && specs.category === category
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => handleCategorySwitch(category)}
-                      className={`rounded-md border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
-                        selected
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-control)]'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  )
-                })}
+                <button
+                  type="button"
+                  aria-pressed={!isCustomQuote}
+                  onClick={() => {
+                    setIsCustomQuote(false)
+                    setValidationError(null)
+                  }}
+                  className={`rounded-md px-2.5 py-2 text-center text-xs font-semibold transition-colors ${
+                    !isCustomQuote
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-[var(--ink-muted)] hover:bg-[var(--bg-panel)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  Standard Rate Calculator
+                </button>
                 <button
                   type="button"
                   aria-pressed={isCustomQuote}
@@ -466,13 +392,18 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                     setIsCustomQuote(true)
                     setValidationError(null)
                   }}
-                  className={`col-span-2 flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-2 text-center text-xs font-semibold transition-colors ${
                     isCustomQuote
-                      ? 'border-[var(--brand-amber)] bg-[var(--brand-amber)] text-white'
-                      : 'border-dashed border-amber-300 bg-amber-50/50 text-amber-950 hover:border-[var(--brand-amber)] hover:bg-amber-50'
+                      ? 'bg-slate-900 text-white shadow-xs ring-1 ring-amber-500/70'
+                      : 'text-[var(--ink-muted)] hover:bg-[var(--bg-panel)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Sparkles
+                    className={`size-3.5 shrink-0 ${
+                      isCustomQuote ? 'text-amber-400' : 'text-amber-500'
+                    }`}
+                    aria-hidden="true"
+                  />
                   <span>Custom Fabrication / Special Request</span>
                 </button>
               </div>
@@ -496,10 +427,10 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                           key={category}
                           type="button"
                           aria-pressed={selected}
-                          onClick={() => handleTargetStationSwitch(category)}
+                          onClick={() => handleStationSwitch(category)}
                           className={`rounded-md border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
                             selected
-                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                              ? 'border-slate-900 bg-slate-900 text-white'
                               : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-control)]'
                           }`}
                         >
@@ -537,13 +468,13 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 rounded-lg border border-amber-200 bg-amber-50/40 p-3.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label
                       htmlFor={manualDurationId}
                       className="block text-xs font-medium text-[var(--ink-primary)]"
                     >
-                      Quoted Burst Time (BT min)
+                      Estimated Burst Time (BT min)
                     </label>
                     <input
                       id={manualDurationId}
@@ -575,7 +506,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                             }}
                             className={`rounded border px-1.5 py-1 font-mono text-[11px] font-semibold tabular-nums transition-colors ${
                               selected
-                                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                                ? 'border-slate-900 bg-slate-900 text-white'
                                 : 'border-[var(--border-control)] bg-white text-[var(--ink-primary)] hover:bg-[var(--bg-selected)]'
                             }`}
                           >
@@ -611,6 +542,35 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
               </div>
             ) : (
               <>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[var(--ink-primary)]">
+                    Machine Category
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Machine category"
+                    className="grid grid-cols-2 gap-1.5"
+                  >
+                    {JOB_CATEGORIES.map((category) => {
+                      const selected = specs.category === category
+                      return (
+                        <button
+                          key={category}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleStationSwitch(category)}
+                          className={`rounded-md border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                            selected
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-well)] text-[var(--ink-primary)] hover:border-[var(--border-control)]'
+                          }`}
+                        >
+                          {category}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
 
             {specs.category === 'Document Print' ? (
               <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3.5">
@@ -962,6 +922,70 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
             </div>
               </>
             )}
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-[var(--ink-primary)]">
+                Attach File (optional)
+              </span>
+              <div className="rounded-lg border border-dashed border-[var(--border-control)] bg-[var(--bg-well)] p-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={FILE_INPUT_ACCEPT}
+                  aria-label="Attach walk-in job file"
+                  onChange={(e) =>
+                    handleFileChosen(e.target.files?.[0] ?? null)
+                  }
+                  className="visually-hidden"
+                />
+
+                {fileName ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Paperclip
+                        className="size-4 shrink-0 text-[var(--brand-amber)]"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-xs font-semibold text-[var(--ink-primary)]">
+                          {fileName}
+                        </p>
+                        {file ? (
+                          <p className="text-[11px] text-[var(--ink-muted)]">
+                            {formatFileSize(file.size)}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleClearFile}
+                      aria-label="Remove walk-in attached file"
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-1 text-[var(--ink-muted)] hover:text-[var(--status-cancel-ink)]"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
+                      <FileUp
+                        className="size-4 text-[var(--brand-amber)]"
+                        aria-hidden="true"
+                      />
+                      <span>Optional ({guidance.acceptedFiles})</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="rounded border border-[var(--border-control)] bg-[var(--bg-panel)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-selected)]"
+                    >
+                      Choose File
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
 
             {activeAlert ? (
               <div

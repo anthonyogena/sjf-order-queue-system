@@ -271,9 +271,12 @@ export function JobConfigDrawer({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               {isCustomRequest ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
-                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
-                  <span>Custom Spec</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  <Sparkles
+                    className="size-3 shrink-0 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <span>{specs.category} · Custom Request</span>
                 </span>
               ) : (
                 <CategoryBadge category={specs.category} />
@@ -315,7 +318,7 @@ export function JobConfigDrawer({
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 pt-4 pb-6">
             {isCustomRequest ? (
               <>
                 <div className="space-y-1">

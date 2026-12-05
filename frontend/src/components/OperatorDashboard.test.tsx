@@ -282,7 +282,7 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       expect(headers.get('Authorization')).toBe('Bearer staff-bearer-token')
     })
 
-    // Walk-In Job Drawer renders as a centered modal, exposes Custom Quote mode, & submits multipart checkout
+    // Walk-In Job Drawer renders as a centered modal with clean 2-tab mode switcher & submits multipart checkout
     await user.click(screen.getByRole('button', { name: /^Walk-In Job$/i }))
     const walkInDialog = screen.getByRole('dialog')
     expect(walkInDialog).toHaveClass('rounded-2xl')
@@ -296,7 +296,12 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       }),
     ).toBeInTheDocument()
     expect(
-      within(walkInDialog).queryByLabelText(/Quoted Burst Time/i),
+      within(walkInDialog).getByRole('button', {
+        name: /Standard Rate Calculator/i,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(walkInDialog).queryByLabelText(/Quoted Price/i),
     ).toBeNull()
 
     await user.click(
@@ -304,12 +309,16 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
         name: /Custom Fabrication \/ Special Request/i,
       }),
     )
-    const stationGroup = within(walkInDialog).getByRole('group', {
-      name: /Target machine station/i,
+    // No duplicate machine buttons when Custom mode is active
+    const cncButtons = within(walkInDialog).getAllByRole('button', {
+      name: 'CNC Milling',
     })
-    await user.click(
-      within(stationGroup).getByRole('button', { name: 'CNC Milling' }),
-    )
+    expect(cncButtons).toHaveLength(1)
+    await user.click(cncButtons[0])
+    expect(
+      within(walkInDialog).getByText('CNC Milling · Custom Quote'),
+    ).toBeInTheDocument()
+
     await user.type(
       within(walkInDialog).getByLabelText(
         /Custom Specifications \/ Finishing Notes/i,
