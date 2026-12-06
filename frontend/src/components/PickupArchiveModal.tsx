@@ -242,12 +242,14 @@ export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
                             : '—'}
                         </td>
                         <td className="px-3 py-2.5 font-mono text-[11px] tabular-nums text-[var(--ink-primary)]">
-                          <div>AT: {formatTimestamp(order.createdAt)}</div>
-                          <div>
+                          <div className="whitespace-nowrap">
+                            AT: {formatTimestamp(order.createdAt)}
+                          </div>
+                          <div className="whitespace-nowrap">
                             BT: {formatMmSs(order.estimatedPrepTime * 60)} · WT:{' '}
                             {formatMmSs(order.waitingSeconds)}
                           </div>
-                          <div>
+                          <div className="whitespace-nowrap">
                             TAT:{' '}
                             {tatSeconds !== null ? formatMmSs(tatSeconds) : '—'}
                           </div>

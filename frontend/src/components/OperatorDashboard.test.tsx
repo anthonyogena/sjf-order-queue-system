@@ -262,11 +262,15 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     expect(createObjectURLMock).toHaveBeenCalledTimes(1)
     expect(revokeObjectURLMock).toHaveBeenCalledTimes(1)
 
-    // Ready for Pickup card shows ₱150.00 + TAT 05:00 + Confirm Picked Up
+    // Ready for Pickup card shows ₱150.00 + Total Time (TAT) 05:00 + Confirm Picked Up
     const readySection = screen
       .getByRole('heading', { name: /Ready for Pickup/i })
       .closest('section')!
     expect(within(readySection).getByText('Due: ₱150.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('Submitted (AT)')).toBeInTheDocument()
+    expect(within(readySection).getByText('Est. Time (BT)')).toBeInTheDocument()
+    expect(within(readySection).getByText('Wait (WT)')).toBeInTheDocument()
+    expect(within(readySection).getByText('Total Time (TAT)')).toBeInTheDocument()
     expect(within(readySection).getByText('05:00')).toBeInTheDocument()
     await user.click(
       screen.getByRole('button', { name: /Confirm Picked Up for ticket #9/i }),

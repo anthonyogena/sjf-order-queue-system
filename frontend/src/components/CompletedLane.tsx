@@ -121,34 +121,34 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
         </p>
       ) : null}
 
-      <dl className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1.5 border-t border-[var(--border-hairline)] pt-2 text-xs sm:grid-cols-4">
+      <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div className="min-w-0">
-          <dt className="text-[10px] font-medium uppercase text-[var(--ink-muted)]">
-            AT
+          <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
+            Submitted (AT)
           </dt>
           <dd className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-primary)]">
             {formatTimestamp(order.createdAt)}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] font-medium uppercase text-[var(--ink-muted)]">
-            BT
+          <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
+            Est. Time (BT)
           </dt>
           <dd className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
             {formatMmSs(order.estimatedPrepTime * 60)}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] font-medium uppercase text-[var(--ink-muted)]">
-            WT
+          <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
+            Wait (WT)
           </dt>
           <dd className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-primary)]">
             {formatMmSs(order.waitingSeconds)}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] font-medium uppercase text-[var(--ink-muted)]">
-            TAT
+          <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
+            Total Time (TAT)
           </dt>
           <dd className="font-mono text-[11px] font-semibold tabular-nums text-[var(--status-completed-ink)]">
             {turnaroundSeconds !== null
