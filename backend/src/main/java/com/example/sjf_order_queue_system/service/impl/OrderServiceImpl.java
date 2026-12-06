@@ -243,8 +243,8 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public OrderResponse cancelOrder(Long id, String staffId) {
         Order order = findOrderOrThrow(id);
-        if (order.getStatus() != OrderStatus.PENDING) {
-            throw new IllegalStateException("Only PENDING orders can be cancelled.");
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.IN_PROGRESS) {
+            throw new IllegalStateException("Only PENDING or IN_PROGRESS orders can be cancelled.");
         }
         LocalDateTime now = LocalDateTime.now(clock);
         order.setStatus(OrderStatus.CANCELLED);

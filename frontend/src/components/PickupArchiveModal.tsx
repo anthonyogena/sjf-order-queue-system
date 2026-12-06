@@ -161,9 +161,9 @@ export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
               No archived jobs match the current filter.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-[var(--border-hairline)]">
+            <div className="max-h-[340px] overflow-auto rounded-lg border border-[var(--border-hairline)]">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-well)] text-[11px] font-semibold uppercase text-[var(--ink-muted)]">
+                <thead className="sticky top-0 z-10 border-b border-[var(--border-hairline)] bg-slate-50 text-[11px] font-semibold uppercase text-[var(--ink-muted)]">
                   <tr>
                     <th className="px-3 py-2.5">Ticket</th>
                     <th className="px-3 py-2.5">Batch</th>

@@ -7,12 +7,14 @@ import {
 } from '../api/orders'
 import {
   orderKeys,
+  useCancelOrder,
   useCompleteOrder,
   useOrdersByStatus,
 } from '../hooks/useOrders'
 import type { Order } from '../types/order'
 import { ErrorBanner } from './ErrorBanner'
-import { OrderTicket } from './OrderTicket'
+import { LaneExpandModal } from './LaneExpandModal'
+import { OrderTicket, type OrderTicketPendingAction } from './OrderTicket'
 
 const IN_PROGRESS_SKELETON = (
   <div role="status" aria-busy="true" className="space-y-2.5">
@@ -44,7 +46,15 @@ export function InProgressCount() {
   return <>{count}</>
 }
 
-export function InProgressLane() {
+interface InProgressLaneProps {
+  isExpanded?: boolean
+  onCloseExpand?: () => void
+}
+
+export function InProgressLane({
+  isExpanded = false,
+  onCloseExpand,
+}: InProgressLaneProps = {}) {
   const {
     data: orders,
     isPending,
@@ -52,9 +62,15 @@ export function InProgressLane() {
   } = useOrdersByStatus('IN_PROGRESS')
 
   const { mutate: completeMutate } = useCompleteOrder()
+  const { mutate: cancelMutate } = useCancelOrder()
 
-  const [pendingIds, setPendingIds] = useState<Record<number, true>>({})
+  const [pendingActions, setPendingActions] = useState<
+    Record<number, OrderTicketPendingAction>
+  >({})
   const [downloadingIds, setDownloadingIds] = useState<Record<number, true>>({})
+  const [confirmingCancelId, setConfirmingCancelId] = useState<number | null>(
+    null,
+  )
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
 
@@ -82,7 +98,8 @@ export function InProgressLane() {
 
       pendingIdsRef.current.add(orderId)
       setMutationError(null)
-      setPendingIds((prev) => ({ ...prev, [orderId]: true }))
+      setConfirmingCancelId(null)
+      setPendingActions((prev) => ({ ...prev, [orderId]: 'complete' }))
 
       completeMutate(orderId, {
         onError: (err) => {
@@ -90,7 +107,7 @@ export function InProgressLane() {
         },
         onSettled: () => {
           pendingIdsRef.current.delete(orderId)
-          setPendingIds((prev) => {
+          setPendingActions((prev) => {
             if (!(orderId in prev)) {
               return prev
             }
@@ -104,6 +121,76 @@ export function InProgressLane() {
     [completeMutate],
   )
 
+  const handleRequestCancel = useCallback((orderId: number) => {
+    setConfirmingCancelId(orderId)
+  }, [])
+
+  const handleDismissCancel = useCallback(() => {
+    setConfirmingCancelId(null)
+  }, [])
+
+  const executeCancel = useCallback(
+    (orderId: number) => {
+      if (pendingIdsRef.current.has(orderId)) {
+        return
+      }
+
+      pendingIdsRef.current.add(orderId)
+      setMutationError(null)
+      setConfirmingCancelId(null)
+      setPendingActions((prev) => ({ ...prev, [orderId]: 'cancel' }))
+
+      cancelMutate(orderId, {
+        onError: (err) => {
+          setMutationError(getApiErrorMessage(err))
+        },
+        onSettled: () => {
+          pendingIdsRef.current.delete(orderId)
+          setPendingActions((prev) => {
+            if (!(orderId in prev)) {
+              return prev
+            }
+            const next = { ...prev }
+            delete next[orderId]
+            return next
+          })
+        },
+      })
+    },
+    [cancelMutate],
+  )
+
+  function renderOrderList(list: Order[], inModal: boolean) {
+    return (
+      <ol
+        role="list"
+        className={
+          inModal
+            ? 'm-0 list-none space-y-3 p-0'
+            : 'm-0 max-h-[460px] list-none space-y-3 overflow-y-auto p-0 pr-1'
+        }
+      >
+        {list.map((order) => (
+          <li key={inModal ? `expanded-${order.id}` : order.id}>
+            <OrderTicket
+              order={order}
+              pendingAction={pendingActions[order.id] ?? null}
+              isDownloading={Boolean(downloadingIds[order.id])}
+              isConfirmingCancel={confirmingCancelId === order.id}
+              onDownloadFile={(target) => {
+                void handleDownloadFile(target)
+              }}
+              onComplete={handleComplete}
+              onCancel={handleRequestCancel}
+              onConfirmCancel={executeCancel}
+              onDismissCancel={handleDismissCancel}
+            />
+          </li>
+        ))}
+      </ol>
+    )
+  }
+
   return (
     <div className="flex flex-1 flex-col gap-3">
       {mutationError ? (
@@ -116,21 +203,7 @@ export function InProgressLane() {
       {isPending ? (
         IN_PROGRESS_SKELETON
       ) : orders && orders.length > 0 ? (
-        <ol role="list" className="m-0 list-none space-y-2.5 p-0">
-          {orders.map((order) => (
-            <li key={order.id}>
-              <OrderTicket
-                order={order}
-                pendingAction={pendingIds[order.id] ? 'complete' : null}
-                isDownloading={Boolean(downloadingIds[order.id])}
-                onDownloadFile={(target) => {
-                  void handleDownloadFile(target)
-                }}
-                onComplete={handleComplete}
-              />
-            </li>
-          ))}
-        </ol>
+        renderOrderList(orders, false)
       ) : !isQueryError ? (
         <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           Print, 3D printing, and CNC runs currently on a machine will appear
@@ -141,6 +214,16 @@ export function InProgressLane() {
           Waiting for connection to restore.
         </div>
       )}
+
+      {isExpanded && onCloseExpand && orders && orders.length > 0 ? (
+        <LaneExpandModal
+          title="In Progress"
+          count={orders.length}
+          onClose={onCloseExpand}
+        >
+          {renderOrderList(orders, true)}
+        </LaneExpandModal>
+      ) : null}
     </div>
   )
 }

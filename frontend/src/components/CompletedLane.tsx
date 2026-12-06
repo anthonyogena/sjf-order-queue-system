@@ -18,6 +18,7 @@ import {
 import { fromApiCategory } from '../utils/pricing'
 import { CategoryBadge } from './CategoryBadge'
 import { ErrorBanner } from './ErrorBanner'
+import { LaneExpandModal } from './LaneExpandModal'
 
 const DEFAULT_COMPLETED_LIMIT = 20
 
@@ -197,7 +198,15 @@ export function CompletedCount() {
   return <>{count}</>
 }
 
-export function CompletedLane() {
+interface CompletedLaneProps {
+  isExpanded?: boolean
+  onCloseExpand?: () => void
+}
+
+export function CompletedLane({
+  isExpanded = false,
+  onCloseExpand,
+}: CompletedLaneProps = {}) {
   const {
     data: orders,
     isPending,
@@ -272,7 +281,10 @@ export function CompletedLane() {
         COMPLETED_SKELETON
       ) : visibleOrders.length > 0 ? (
         <>
-          <ol role="list" className="m-0 list-none space-y-2.5 p-0">
+          <ol
+            role="list"
+            className="m-0 max-h-[460px] list-none space-y-3 overflow-y-auto p-0 pr-1"
+          >
             {visibleOrders.map((order) => (
               <li key={order.id}>
                 <CompletedOrderRow
@@ -306,6 +318,26 @@ export function CompletedLane() {
           Waiting for connection to restore.
         </div>
       )}
+
+      {isExpanded && onCloseExpand && sortedOrders.length > 0 ? (
+        <LaneExpandModal
+          title="Ready for Pickup"
+          count={sortedOrders.length}
+          onClose={onCloseExpand}
+        >
+          <ol role="list" className="m-0 list-none space-y-3 p-0">
+            {sortedOrders.map((order) => (
+              <li key={`expanded-${order.id}`}>
+                <CompletedOrderRow
+                  order={order}
+                  isPickingUp={Boolean(pendingIds[order.id])}
+                  onConfirmPickup={handleConfirmPickup}
+                />
+              </li>
+            ))}
+          </ol>
+        </LaneExpandModal>
+      ) : null}
     </div>
   )
 }

@@ -365,12 +365,23 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       )
     })
 
-    // Pickup Archive Modal displays PICKED_UP & CANCELLED and filters cleanly
+    // Pickup Archive Modal displays PICKED_UP & CANCELLED, bounded scroll wrapper + sticky header, and filters cleanly
     const archiveBtn = await screen.findByRole('button', {
       name: /Pickup Archive \(2\)/i,
     })
     await user.click(archiveBtn)
     const archiveDialog = screen.getByRole('dialog')
+    const archiveTable = within(archiveDialog).getByRole('table')
+    expect(archiveTable.parentElement).toHaveClass(
+      'max-h-[340px]',
+      'overflow-auto',
+    )
+    expect(archiveTable.querySelector('thead')).toHaveClass(
+      'sticky',
+      'top-0',
+      'z-10',
+      'bg-slate-50',
+    )
     expect(within(archiveDialog).getByText('Elena')).toBeInTheDocument()
     expect(within(archiveDialog).getByText('Noah')).toBeInTheDocument()
 
@@ -379,5 +390,130 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     )
     expect(within(archiveDialog).getByText('Elena')).toBeInTheDocument()
     expect(within(archiveDialog).queryByText('Noah')).toBeNull()
+  })
+
+  it('bounds lane scroll, opens Expand modal when > 2 tickets, and lets staff cancel IN_PROGRESS jobs', async () => {
+    const user = userEvent.setup()
+
+    const pendingTickets = [
+      makeOrder({ id: 21, customerName: 'Queue One', estimatedPrepTime: 1, status: 'PENDING' }),
+      makeOrder({ id: 22, customerName: 'Queue Two', estimatedPrepTime: 5, status: 'PENDING' }),
+      makeOrder({ id: 23, customerName: 'Queue Three', estimatedPrepTime: 12, status: 'PENDING' }),
+    ]
+    const activeTicket = makeOrder({
+      id: 30,
+      customerName: 'Running Printer Job',
+      estimatedPrepTime: 25,
+      status: 'IN_PROGRESS',
+      startedAt: '2026-12-05T10:02:00',
+    })
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (url.endsWith('/orders/queue')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => pendingTickets,
+          } as Response
+        }
+        if (url.includes('status=IN_PROGRESS')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [activeTicket],
+          } as Response
+        }
+        if (url.endsWith('/orders/30/cancel') && init?.method === 'PATCH') {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              ...activeTicket,
+              status: 'CANCELLED',
+              cancelledBy: 'TECH-01',
+            }),
+          } as Response
+        }
+        if (url.endsWith('/orders/metrics')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              pendingCount: 3,
+              inProgressCount: 1,
+              completedCount: 0,
+              averageWaitMinutes: 1,
+              averageTurnaroundMinutes: 5,
+            }),
+          } as Response
+        }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [],
+        } as Response
+      })
+
+    renderDashboard()
+
+    const queuedSection = screen
+      .getByRole('heading', { name: /Queued Jobs/i })
+      .closest('section')!
+    const queuedLists = await within(queuedSection).findAllByRole('list')
+    const queuedList = queuedLists.find((el) => el.tagName === 'OL')
+    expect(queuedList).toHaveClass(
+      'max-h-[460px]',
+      'overflow-y-auto',
+      'space-y-3',
+    )
+
+    // Expand button appears for Queued Jobs (3 tickets), absent for In Progress (1 ticket)
+    const expandQueuedBtn = await within(queuedSection).findByRole('button', {
+      name: /Expand Queued Jobs/i,
+    })
+    expect(
+      screen.queryByRole('button', { name: /Expand In Progress/i }),
+    ).toBeNull()
+
+    await user.click(expandQueuedBtn)
+    const expandDialog = screen.getByRole('dialog')
+    expect(
+      within(expandDialog).getByRole('heading', { name: /Queued Jobs \(3\)/i }),
+    ).toBeInTheDocument()
+    expect(within(expandDialog).getByText('Queue Three')).toBeInTheDocument()
+    expect(
+      within(expandDialog).getByRole('button', { name: /Start Next Job #21/i }),
+    ).toBeInTheDocument()
+    await user.click(within(expandDialog).getByRole('button', { name: /Done/i }))
+
+    // Cancel an IN_PROGRESS job with lightweight confirmation
+    const inProgressSection = screen
+      .getByRole('heading', { name: /In Progress/i })
+      .closest('section')!
+    const cancelBtn = await within(inProgressSection).findByRole('button', {
+      name: /Cancel order #30/i,
+    })
+    await user.click(cancelBtn)
+    await user.click(
+      within(inProgressSection).getByRole('button', { name: /Yes, cancel/i }),
+    )
+
+    await waitFor(() => {
+      const cancelCall = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/orders/30/cancel'),
+      )
+      expect(cancelCall).toBeDefined()
+      expect(cancelCall?.[1]?.method).toBe('PATCH')
+      const headers = cancelCall?.[1]?.headers as Headers
+      expect(headers.get('Authorization')).toBe('Bearer staff-bearer-token')
+    })
   })
 })
