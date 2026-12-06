@@ -407,4 +407,90 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
       window.localStorage.getItem('sjf-lab-submitted-tickets-v1'),
     ).toBeNull()
   })
+
+  it('orders Live Order Queue columns Queued Next -> In Progress -> Ready for Pickup with bounded scroll and Expand modal', async () => {
+    const user = userEvent.setup()
+
+    const queuedTickets = [
+      makeOrder({ id: 31, customerName: 'Guest #1A1', estimatedPrepTime: 1 }),
+      makeOrder({ id: 32, customerName: 'Guest #2B2', estimatedPrepTime: 4 }),
+      makeOrder({ id: 33, customerName: 'Guest #3C3', estimatedPrepTime: 10 }),
+    ]
+    const activeTicket = makeOrder({
+      id: 34,
+      customerName: 'Guest #4D4',
+      status: 'IN_PROGRESS',
+      estimatedPrepTime: 15,
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/orders/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => queuedTickets,
+        } as Response
+      }
+      if (url.includes('status=IN_PROGRESS')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [activeTicket],
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    const liveSection = screen
+      .getByRole('heading', { name: /Live Order Queue/i })
+      .closest('section')!
+
+    const columnHeadings = within(liveSection)
+      .getAllByRole('heading', { level: 3 })
+      .map((el) => el.textContent)
+    expect(columnHeadings).toEqual([
+      'Queued Next',
+      'In Progress on Machines',
+      'Ready for Pickup',
+    ])
+
+    const expandQueuedBtn = await within(liveSection).findByRole('button', {
+      name: /Expand Queued Next/i,
+    })
+    expect(
+      within(liveSection).queryByRole('button', {
+        name: /Expand In Progress on Machines/i,
+      }),
+    ).toBeNull()
+
+    const lists = within(liveSection).getAllByRole('list')
+    expect(lists[0]).toHaveClass(
+      'max-h-[420px]',
+      'overflow-y-auto',
+      'space-y-3',
+      'min-h-0',
+    )
+
+    await user.click(expandQueuedBtn)
+    const expandDialog = screen.getByRole('dialog')
+    expect(
+      within(expandDialog).getByRole('heading', {
+        name: /Queued Next \(3\)/i,
+      }),
+    ).toBeInTheDocument()
+    expect(within(expandDialog).getByText('Guest #3C3')).toBeInTheDocument()
+
+    await user.click(within(expandDialog).getByRole('button', { name: /Done/i }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })

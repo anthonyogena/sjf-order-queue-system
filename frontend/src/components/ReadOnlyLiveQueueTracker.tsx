@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Cpu } from 'lucide-react'
+import { CheckCircle2, Clock, Cpu, Maximize2 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage } from '../api/orders'
 import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
@@ -9,6 +9,7 @@ import { fromApiCategory } from '../utils/pricing'
 import type { SubmittedTicketRecord } from '../utils/storage'
 import { CategoryBadge } from './CategoryBadge'
 import { ErrorBanner } from './ErrorBanner'
+import { LaneExpandModal } from './LaneExpandModal'
 
 interface ReadOnlyLiveQueueTrackerProps {
   myTickets: readonly SubmittedTicketRecord[]
@@ -161,6 +162,33 @@ function TrackerColumn({
   countClass: string
   Icon: typeof Clock
 }) {
+  const [isExpanded, setIsExpanded] = useState(false)
+  const orderCount = orders?.length ?? 0
+
+  function renderTicketList(list: Order[], inModal: boolean) {
+    return (
+      <ol
+        role="list"
+        className={
+          inModal
+            ? 'm-0 list-none space-y-3 p-0'
+            : 'm-0 max-h-[420px] min-h-0 list-none space-y-3 overflow-y-auto p-0 pr-1'
+        }
+      >
+        {list.map((order, index) => (
+          <li key={inModal ? `expanded-${order.id}` : order.id}>
+            <TrackerTicketCard
+              order={order}
+              rank={showRank ? index + 1 : undefined}
+              isMine={myTicketIds.has(order.id)}
+              showCompletedAt={showCompletedAt}
+            />
+          </li>
+        ))}
+      </ol>
+    )
+  }
+
   return (
     <div className="flex min-h-[340px] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
       <div
@@ -172,14 +200,27 @@ function TrackerColumn({
             {title}
           </h3>
         </div>
-        <span
-          className={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${countClass}`}
-        >
-          {orders?.length ?? 0}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {orderCount > 2 ? (
+            <button
+              type="button"
+              onClick={() => setIsExpanded(true)}
+              aria-label={`Expand ${title}`}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors hover:bg-[var(--bg-selected)] ${countClass}`}
+            >
+              <Maximize2 className="size-3 shrink-0" aria-hidden="true" />
+              <span>Expand</span>
+            </button>
+          ) : null}
+          <span
+            className={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${countClass}`}
+          >
+            {orderCount}
+          </span>
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col bg-[var(--bg-well)] p-3.5">
+      <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-well)] p-3.5">
         {isPending ? (
           <div role="status" aria-busy="true" className="space-y-2.5">
             <span className="visually-hidden">Loading {title}</span>
@@ -195,18 +236,7 @@ function TrackerColumn({
             ))}
           </div>
         ) : orders && orders.length > 0 ? (
-          <ol role="list" className="m-0 list-none space-y-2.5 p-0">
-            {orders.map((order, index) => (
-              <li key={order.id}>
-                <TrackerTicketCard
-                  order={order}
-                  rank={showRank ? index + 1 : undefined}
-                  isMine={myTicketIds.has(order.id)}
-                  showCompletedAt={showCompletedAt}
-                />
-              </li>
-            ))}
-          </ol>
+          renderTicketList(orders, false)
         ) : !isError ? (
           <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
             {emptyMessage}
@@ -217,6 +247,16 @@ function TrackerColumn({
           </div>
         )}
       </div>
+
+      {isExpanded && orders && orders.length > 0 ? (
+        <LaneExpandModal
+          title={title}
+          count={orders.length}
+          onClose={() => setIsExpanded(false)}
+        >
+          {renderTicketList(orders, true)}
+        </LaneExpandModal>
+      ) : null}
     </div>
   )
 }
@@ -264,7 +304,6 @@ export function ReadOnlyLiveQueueTracker({
         }
         return b.id - a.id
       })
-      .slice(0, 10)
   }, [completedQuery.data])
 
   const myTicketIds = useMemo(
@@ -352,18 +391,6 @@ export function ReadOnlyLiveQueueTracker({
 
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
         <TrackerColumn
-          title="In Progress on Machines"
-          emptyMessage="No print, 3D printing, or CNC jobs are currently running."
-          orders={inProgressQuery.data ? activeInProgress : undefined}
-          isPending={inProgressQuery.isPending}
-          isError={inProgressQuery.isError}
-          myTicketIds={myTicketIds}
-          headerClass="bg-[var(--status-in-progress-header)] text-[var(--status-in-progress-ink)]"
-          countClass="border border-[var(--status-in-progress-border)] bg-[var(--bg-panel)] text-[var(--status-in-progress-ink)]"
-          Icon={Cpu}
-        />
-
-        <TrackerColumn
           title="Queued Next"
           emptyMessage="Queue is clear. Submit a job above to receive a Ticket ID."
           orders={pendingQuery.data ? activePending : undefined}
@@ -374,6 +401,18 @@ export function ReadOnlyLiveQueueTracker({
           headerClass="bg-[var(--status-pending-header)] text-[var(--status-pending-ink)]"
           countClass="border border-[var(--status-pending-border)] bg-[var(--bg-panel)] text-[var(--status-pending-ink)]"
           Icon={Clock}
+        />
+
+        <TrackerColumn
+          title="In Progress on Machines"
+          emptyMessage="No print, 3D printing, or CNC jobs are currently running."
+          orders={inProgressQuery.data ? activeInProgress : undefined}
+          isPending={inProgressQuery.isPending}
+          isError={inProgressQuery.isError}
+          myTicketIds={myTicketIds}
+          headerClass="bg-[var(--status-in-progress-header)] text-[var(--status-in-progress-ink)]"
+          countClass="border border-[var(--status-in-progress-border)] bg-[var(--bg-panel)] text-[var(--status-in-progress-ink)]"
+          Icon={Cpu}
         />
 
         <TrackerColumn
