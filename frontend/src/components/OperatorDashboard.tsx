@@ -1,5 +1,5 @@
-import { CheckCircle2, Clock, Cpu } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { CheckCircle2, Clock, Cpu, Maximize2 } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { getApiErrorMessage } from '../api/orders'
 import {
   useArchivedOrders,
@@ -112,8 +112,30 @@ export function OperatorDashboard({
   onNavigateKiosk,
 }: OperatorDashboardProps) {
   const archivedQuery = useArchivedOrders()
+  const pendingQuery = usePendingQueue()
+  const inProgressQuery = useOrdersByStatus('IN_PROGRESS')
+  const completedQuery = useOrdersByStatus('COMPLETED')
+
   const [showWalkInDrawer, setShowWalkInDrawer] = useState(false)
   const [showArchiveModal, setShowArchiveModal] = useState(false)
+  const [expandedLaneId, setExpandedLaneId] = useState<
+    (typeof JOB_LANES)[number]['id'] | null
+  >(null)
+
+  const handleCloseExpand = useCallback(() => {
+    setExpandedLaneId(null)
+  }, [])
+
+  const countByLaneId = useMemo(
+    () => ({
+      'lane-pending': pendingQuery.data?.length ?? 0,
+      'lane-in-progress': inProgressQuery.data?.length ?? 0,
+      'lane-completed': (completedQuery.data ?? []).filter(
+        (o) => o.status === 'COMPLETED',
+      ).length,
+    }),
+    [completedQuery.data, inProgressQuery.data, pendingQuery.data],
+  )
 
   return (
     <main id="main-content">
@@ -136,6 +158,7 @@ export function OperatorDashboard({
               Count: lane.Count,
               Content: lane.Content,
             }
+            const laneCount = countByLaneId[lane.id]
             return (
               <section
                 key={lane.id}
@@ -161,19 +184,39 @@ export function OperatorDashboard({
                     </div>
                     <p className="mt-0.5 truncate text-xs">{lane.subtitle}</p>
                   </div>
-                  <span
-                    className="shrink-0 rounded border bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums"
-                    style={{
-                      borderColor: lane.badgeBorder,
-                      color: lane.headerInk,
-                    }}
-                  >
-                    <Count />
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {laneCount > 2 ? (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedLaneId(lane.id)}
+                        aria-label={`Expand ${lane.title}`}
+                        className="inline-flex items-center gap-1 rounded border bg-[var(--bg-panel)] px-2 py-0.5 text-[11px] font-medium transition-colors hover:bg-[var(--bg-selected)]"
+                        style={{
+                          borderColor: lane.badgeBorder,
+                          color: lane.headerInk,
+                        }}
+                      >
+                        <Maximize2 className="size-3 shrink-0" aria-hidden="true" />
+                        <span>Expand</span>
+                      </button>
+                    ) : null}
+                    <span
+                      className="shrink-0 rounded border bg-[var(--bg-panel)] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums"
+                      style={{
+                        borderColor: lane.badgeBorder,
+                        color: lane.headerInk,
+                      }}
+                    >
+                      <Count />
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-1 flex-col bg-[var(--bg-well)] p-3.5">
-                  <Content />
+                  <Content
+                    isExpanded={expandedLaneId === lane.id}
+                    onCloseExpand={handleCloseExpand}
+                  />
                 </div>
               </section>
             )

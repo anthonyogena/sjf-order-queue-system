@@ -235,4 +235,79 @@ class PickupAndArchiveMockMvcTest {
                 .andExpect(jsonPath("$.pickedUpBy").value("TECH-01"))
                 .andExpect(jsonPath("$.price").doesNotExist());
     }
+
+    @Test
+    void cancel_AllowsPendingAndInProgressWithStaffAuth_AndRejectsUnauthenticatedOrCompleted() throws Exception {
+        LocalDateTime now = LocalDateTime.ofInstant(fixedClock.instant(), ZoneOffset.UTC);
+
+        store.put(10L, Order.builder()
+                .id(10L).customerName("Pending Student")
+                .orderItems(List.of("notes.pdf (Document Print)"))
+                .category(JobCategory.DOCUMENT_PRINT)
+                .estimatedPrepTime(2).price(new BigDecimal("30.00"))
+                .status(OrderStatus.PENDING).createdAt(now.minusMinutes(5)).build());
+
+        store.put(11L, Order.builder()
+                .id(11L).customerName("Running Student")
+                .orderItems(List.of("bracket.stl (3D Print)"))
+                .category(JobCategory.THREE_D_PRINT)
+                .estimatedPrepTime(45).price(new BigDecimal("410.00"))
+                .status(OrderStatus.IN_PROGRESS).createdAt(now.minusMinutes(10))
+                .startedAt(now.minusMinutes(8)).build());
+
+        store.put(12L, Order.builder()
+                .id(12L).customerName("Completed Student")
+                .orderItems(List.of("photos.jpg (Photo Batch)"))
+                .category(JobCategory.PHOTO_BATCH)
+                .estimatedPrepTime(3).price(new BigDecimal("60.00"))
+                .status(OrderStatus.COMPLETED).createdAt(now.minusMinutes(15))
+                .startedAt(now.minusMinutes(12)).completedAt(now.minusMinutes(9)).build());
+
+        // 1. Unauthenticated cancel -> 401
+        mockMvc.perform(patch("/api/orders/10/cancel"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/api/orders/11/cancel"))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/staff/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"staffId\":\"TECH-07\",\"passcode\":\"printforge-staff-2026\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String token = objectMapper.readTree(loginResult.getResponse().getContentAsString()).get("token").asText();
+
+        // 2. Staff can cancel both PENDING and IN_PROGRESS
+        mockMvc.perform(patch("/api/orders/10/cancel").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelledBy").value("TECH-07"));
+
+        mockMvc.perform(patch("/api/orders/11/cancel").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelledBy").value("TECH-07"));
+
+        // 3. Cannot cancel COMPLETED -> 409 Conflict
+        mockMvc.perform(patch("/api/orders/12/cancel").header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+
+        // 4. Cancelled jobs are excluded from active queues and metrics, and listed in archive
+        mockMvc.perform(get("/api/orders/queue"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/orders").param("status", "IN_PROGRESS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/orders/metrics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendingCount").value(0))
+                .andExpect(jsonPath("$.inProgressCount").value(0))
+                .andExpect(jsonPath("$.completedCount").value(1));
+
+        mockMvc.perform(get("/api/orders/archive"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
 }

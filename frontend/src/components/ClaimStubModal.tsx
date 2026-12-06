@@ -16,9 +16,14 @@ function isPendingQuoteOrder(order: Order): boolean {
 interface ClaimStubModalProps {
   receipt: CheckoutResponse
   onClose: () => void
+  onNextCustomer: () => void
 }
 
-export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
+export function ClaimStubModal({
+  receipt,
+  onClose,
+  onNextCustomer,
+}: ClaimStubModalProps) {
   const headingId = useId()
 
   useEffect(() => {
@@ -33,7 +38,7 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose()
@@ -44,7 +49,7 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--brand-amber)] bg-[var(--bg-well)] px-5 py-3.5">
           <PrintForgeBrand variant="lockup" size="sm" />
@@ -52,13 +57,13 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close claim stub"
-            className="touch-target inline-flex size-9 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+            className="touch-target inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 pt-4 pb-5">
           <div className="flex items-start gap-2.5 rounded-lg border border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] p-3 text-[var(--status-completed-ink)]">
             <CheckCircle2
               className="mt-0.5 size-5 shrink-0"
@@ -77,15 +82,15 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
           </div>
 
           <div className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3 text-xs">
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] text-[var(--ink-muted)]">
                 Batch Code
               </span>
-              <p className="font-mono text-sm font-bold text-[var(--ink-primary)]">
+              <p className="truncate font-mono text-sm font-bold text-[var(--ink-primary)]">
                 {receipt.batchCode}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] text-[var(--ink-muted)]">
                 Requester
               </span>
@@ -166,7 +171,7 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
             </ul>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[var(--border-hairline)] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
             <div>
               <p className="text-[11px] text-[var(--ink-muted)]">
                 Total Est. Duration:{' '}
@@ -182,13 +187,22 @@ export function ClaimStubModal({ receipt, onClose }: ClaimStubModalProps) {
               {formatPhp(receipt.totalPrice)}
             </p>
           </div>
+        </div>
 
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-well)] px-5 py-3.5 sm:flex-row sm:items-center">
           <button
             type="button"
             onClick={onClose}
-            className="touch-target inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+            className="touch-target inline-flex items-center justify-center rounded-md border border-[var(--border-control)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-control-hover)] hover:bg-[var(--bg-subtle)]"
           >
-            Done
+            Keep Tracking
+          </button>
+          <button
+            type="button"
+            onClick={onNextCustomer}
+            className="touch-target inline-flex flex-1 items-center justify-center rounded-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+          >
+            Done / Next Customer
           </button>
         </div>
       </div>

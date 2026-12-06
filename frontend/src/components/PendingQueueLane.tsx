@@ -13,6 +13,7 @@ import {
 } from '../hooks/useOrders'
 import type { Order } from '../types/order'
 import { ErrorBanner } from './ErrorBanner'
+import { LaneExpandModal } from './LaneExpandModal'
 import { OrderTicket, type OrderTicketPendingAction } from './OrderTicket'
 
 const PENDING_SKELETON = (
@@ -45,7 +46,15 @@ export function PendingQueueCount() {
   return <>{count}</>
 }
 
-export function PendingQueueLane() {
+interface PendingQueueLaneProps {
+  isExpanded?: boolean
+  onCloseExpand?: () => void
+}
+
+export function PendingQueueLane({
+  isExpanded = false,
+  onCloseExpand,
+}: PendingQueueLaneProps = {}) {
   const { data: orders, isPending, isError: isQueryError } = usePendingQueue()
   const { mutate: startMutate } = useStartOrder()
   const { mutate: cancelMutate } = useCancelOrder()
@@ -216,6 +225,45 @@ export function PendingQueueLane() {
     [confirmOutOfOrderId, confirmingCancelId],
   )
 
+  function renderOrderList(list: Order[], inModal: boolean) {
+    return (
+      <ol
+        role="list"
+        onMouseEnter={inModal ? undefined : handleMouseEnter}
+        onMouseLeave={inModal ? undefined : handleMouseLeave}
+        onFocusCapture={inModal ? undefined : handleFocusCapture}
+        onBlurCapture={inModal ? undefined : handleBlurCapture}
+        className={
+          inModal
+            ? 'm-0 list-none space-y-3 p-0'
+            : 'm-0 max-h-[460px] list-none space-y-3 overflow-y-auto p-0 pr-1'
+        }
+      >
+        {list.map((order, index) => (
+          <li key={inModal ? `expanded-${order.id}` : order.id}>
+            <OrderTicket
+              order={order}
+              queueRank={index + 1}
+              pendingAction={pendingActions[order.id] ?? null}
+              isDownloading={Boolean(downloadingIds[order.id])}
+              confirmingOutOfOrder={confirmOutOfOrderId === order.id}
+              isConfirmingCancel={confirmingCancelId === order.id}
+              onDownloadFile={(target) => {
+                void handleDownloadFile(target)
+              }}
+              onStart={handleRequestStart}
+              onConfirmOutOfOrder={executeStart}
+              onCancelOutOfOrder={handleCancelConfirm}
+              onCancel={handleRequestCancel}
+              onConfirmCancel={executeCancel}
+              onDismissCancel={handleDismissCancel}
+            />
+          </li>
+        ))}
+      </ol>
+    )
+  }
+
   return (
     <div className="flex flex-1 flex-col gap-3">
       {mutationError ? (
@@ -234,36 +282,7 @@ export function PendingQueueLane() {
       {isPending ? (
         PENDING_SKELETON
       ) : visibleOrders && visibleOrders.length > 0 ? (
-        <ol
-          role="list"
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-          onFocusCapture={handleFocusCapture}
-          onBlurCapture={handleBlurCapture}
-          className="m-0 list-none space-y-2.5 p-0"
-        >
-          {visibleOrders.map((order, index) => (
-            <li key={order.id}>
-              <OrderTicket
-                order={order}
-                queueRank={index + 1}
-                pendingAction={pendingActions[order.id] ?? null}
-                isDownloading={Boolean(downloadingIds[order.id])}
-                confirmingOutOfOrder={confirmOutOfOrderId === order.id}
-                isConfirmingCancel={confirmingCancelId === order.id}
-                onDownloadFile={(target) => {
-                  void handleDownloadFile(target)
-                }}
-                onStart={handleRequestStart}
-                onConfirmOutOfOrder={executeStart}
-                onCancelOutOfOrder={handleCancelConfirm}
-                onCancel={handleRequestCancel}
-                onConfirmCancel={executeCancel}
-                onDismissCancel={handleDismissCancel}
-              />
-            </li>
-          ))}
-        </ol>
+        renderOrderList(visibleOrders, false)
       ) : !isQueryError ? (
         <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
           No jobs in the waiting queue. Student print, 3D printing, and CNC
@@ -274,6 +293,19 @@ export function PendingQueueLane() {
           Waiting for connection to restore.
         </div>
       )}
+
+      {isExpanded &&
+      onCloseExpand &&
+      visibleOrders &&
+      visibleOrders.length > 0 ? (
+        <LaneExpandModal
+          title="Queued Jobs"
+          count={visibleOrders.length}
+          onClose={onCloseExpand}
+        >
+          {renderOrderList(visibleOrders, true)}
+        </LaneExpandModal>
+      ) : null}
     </div>
   )
 }

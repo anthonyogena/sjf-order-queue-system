@@ -199,7 +199,7 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void cancelOrder_ThrowsConflict_WhenOrderIsNotPending() {
+    void cancelOrder_SetsStatusCancelled_WhenOrderIsInProgress() {
         Order inProgress = Order.builder()
                 .id(1L).customerName("Alice")
                 .orderItems(List.of("1x Aluminum Bracket (CNC Milling)"))
@@ -208,8 +208,37 @@ class OrderServiceImplTest {
                 .createdAt(LocalDateTime.now(fixedClock))
                 .build();
         when(orderRepository.findById(1L)).thenReturn(Optional.of(inProgress));
+        when(orderRepository.save(inProgress)).thenReturn(inProgress);
 
-        assertThrows(IllegalStateException.class, () -> orderService.cancelOrder(1L));
+        OrderResponse response = orderService.cancelOrder(1L, "TECH-02");
+
+        assertEquals(OrderStatus.CANCELLED, response.status());
+        assertEquals("TECH-02", response.cancelledBy());
+    }
+
+    @Test
+    void cancelOrder_ThrowsConflict_WhenOrderIsCompletedOrPickedUp() {
+        Order completed = Order.builder()
+                .id(10L).customerName("Alice")
+                .orderItems(List.of("1x Aluminum Bracket (CNC Milling)"))
+                .estimatedPrepTime(5)
+                .status(OrderStatus.COMPLETED)
+                .createdAt(LocalDateTime.now(fixedClock))
+                .build();
+        when(orderRepository.findById(10L)).thenReturn(Optional.of(completed));
+
+        assertThrows(IllegalStateException.class, () -> orderService.cancelOrder(10L));
+
+        Order pickedUp = Order.builder()
+                .id(11L).customerName("Bob")
+                .orderItems(List.of("1x Handout"))
+                .estimatedPrepTime(1)
+                .status(OrderStatus.PICKED_UP)
+                .createdAt(LocalDateTime.now(fixedClock))
+                .build();
+        when(orderRepository.findById(11L)).thenReturn(Optional.of(pickedUp));
+
+        assertThrows(IllegalStateException.class, () -> orderService.cancelOrder(11L));
     }
 
     @Test

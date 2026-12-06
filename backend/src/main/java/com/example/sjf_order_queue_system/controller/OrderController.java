@@ -110,7 +110,7 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}/cancel")
-    @Operation(summary = "Cancel a PENDING order")
+    @Operation(summary = "Cancel a PENDING or IN_PROGRESS order")
     public ResponseEntity<OrderResponse> cancelOrder(
             @PathVariable Long id,
             @RequestAttribute(name = StaffAuthFilter.STAFF_ID_ATTRIBUTE, required = false) String staffId) {

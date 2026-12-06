@@ -10,6 +10,7 @@ import { getApiErrorMessage } from '../api/orders'
 import { CATEGORY_GUIDANCE, JOB_CATEGORIES } from '../data/labPresets'
 import { useCheckoutOrders } from '../hooks/useOrders'
 import { formatFileSize, formatPhp } from '../utils/formatters'
+import { generateGuestClaimCode } from '../utils/guestCode'
 import {
   calculateJobEstimate,
   detectCategoryFromFilename,
@@ -32,6 +33,18 @@ import {
 import { CategoryBadge } from './CategoryBadge'
 
 const MANUAL_DURATION_PRESETS = [15, 30, 60, 120] as const
+const MANUAL_PRICE_PRESETS = [100, 250, 500, 1000] as const
+
+function sanitizeDecimalInput(raw: string): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '')
+  const dotIndex = cleaned.indexOf('.')
+  if (dotIndex === -1) {
+    return cleaned
+  }
+  const whole = cleaned.slice(0, dotIndex)
+  const fraction = cleaned.slice(dotIndex + 1).replace(/\./g, '').slice(0, 2)
+  return `${whole}.${fraction}`
+}
 
 interface WalkInJobDrawerProps {
   onClose: () => void
@@ -58,7 +71,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
   const [isCustomQuote, setIsCustomQuote] = useState(false)
   const [customSpecsText, setCustomSpecsText] = useState('')
   const [manualDurationText, setManualDurationText] = useState('30')
-  const [manualPriceText, setManualPriceText] = useState('150')
+  const [manualPriceText, setManualPriceText] = useState('')
   const [numericDrafts, setNumericDrafts] = useState<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
@@ -81,17 +94,27 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
   const guidance = CATEGORY_GUIDANCE[specs.category]
 
   const parsedManualDuration = Number(manualDurationText.trim())
-  const validManualDuration =
-    Number.isFinite(parsedManualDuration) && parsedManualDuration >= 1
-      ? Math.min(240, Math.round(parsedManualDuration))
-      : 0
-  const parsedManualPrice = Number(manualPriceText.trim())
+  const isValidManualDuration =
+    /^\d+$/.test(manualDurationText.trim()) &&
+    parsedManualDuration >= 1 &&
+    parsedManualDuration <= 240
+  const validManualDuration = isValidManualDuration ? parsedManualDuration : 0
+
+  const trimmedPriceText = manualPriceText.trim()
+  const parsedManualPrice = Number(trimmedPriceText)
   const validManualPrice =
-    manualPriceText.trim().length > 0 &&
+    trimmedPriceText.length > 0 &&
+    trimmedPriceText !== '.' &&
     Number.isFinite(parsedManualPrice) &&
     parsedManualPrice >= 0
       ? Math.round(parsedManualPrice * 100) / 100
       : 0
+
+  const isCustomQuoteIncomplete =
+    isCustomQuote &&
+    (customSpecsText.trim().length === 0 ||
+      !isValidManualDuration ||
+      validManualPrice <= 0)
 
   function handleStationSwitch(nextCategory: JobCategory) {
     if (nextCategory === specs.category) {
@@ -179,30 +202,18 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
         )
         return
       }
-      const duration = Number(manualDurationText.trim())
-      if (
-        !/^\d+$/.test(manualDurationText.trim()) ||
-        duration < 1 ||
-        duration > 240
-      ) {
+      if (!isValidManualDuration) {
         setValidationError(
-          'Enter a quoted burst time between 1 and 240 minutes.',
+          'Enter an estimated machine time between 1 and 240 minutes.',
         )
         return
       }
-      const price = Number(manualPriceText.trim())
-      if (
-        manualPriceText.trim().length === 0 ||
-        !Number.isFinite(price) ||
-        price < 0
-      ) {
-        setValidationError(
-          'Enter a quoted price in PHP (₱0 or higher).',
-        )
+      if (validManualPrice <= 0) {
+        setValidationError('Enter a quoted price greater than ₱0.')
         return
       }
-      resolvedBurstMinutes = duration
-      resolvedPricePhp = Math.round(price * 100) / 100
+      resolvedBurstMinutes = validManualDuration
+      resolvedPricePhp = validManualPrice
       resolvedSpecsSummary = formatCustomSpecsSummary(trimmedSpecs)
     } else if (
       specs.category === 'Document Print' &&
@@ -230,7 +241,9 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
     setValidationError(null)
     const trimmedCustomer = customerName.trim()
     const resolvedCustomer =
-      trimmedCustomer.length > 0 ? trimmedCustomer : 'Walk-In Guest'
+      trimmedCustomer.length > 0
+        ? trimmedCustomer
+        : generateGuestClaimCode('Walk-In')
     const resolvedTitle =
       title.trim() ||
       fileName ||
@@ -332,7 +345,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
               <input
                 id={customerId}
                 type="text"
-                placeholder="Walk-In Guest"
+                placeholder="Leave blank for auto Walk-In #XXX code"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 className={inputClass}
@@ -463,7 +476,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                       htmlFor={manualDurationId}
                       className="block text-xs font-medium text-[var(--ink-primary)]"
                     >
-                      Estimated Burst Time (BT min)
+                      Est. Machine Time (min)
                     </label>
                     <input
                       id={manualDurationId}
@@ -513,19 +526,55 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
                     >
                       Quoted Price (₱)
                     </label>
-                    <input
-                      id={manualPriceId}
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={manualPriceText}
-                      onChange={(e) => {
-                        setManualPriceText(e.target.value)
-                        setValidationError(null)
-                      }}
-                      placeholder="150.00"
-                      className={`${inputClass} font-mono tabular-nums`}
-                    />
+                    <div className="relative">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 font-mono text-sm font-semibold text-[var(--ink-muted)]"
+                      >
+                        ₱
+                      </span>
+                      <input
+                        id={manualPriceId}
+                        type="text"
+                        inputMode="decimal"
+                        value={manualPriceText}
+                        onChange={(e) => {
+                          setManualPriceText(
+                            sanitizeDecimalInput(e.target.value),
+                          )
+                          setValidationError(null)
+                        }}
+                        placeholder="0.00"
+                        className={`${inputClass} pl-7 font-mono tabular-nums`}
+                      />
+                    </div>
+                    <div
+                      role="group"
+                      aria-label="Price presets"
+                      className="grid grid-cols-4 gap-1"
+                    >
+                      {MANUAL_PRICE_PRESETS.map((amount) => {
+                        const selected =
+                          manualPriceText.trim() === String(amount)
+                        return (
+                          <button
+                            key={amount}
+                            type="button"
+                            onClick={() => {
+                              setManualPriceText(String(amount))
+                              setValidationError(null)
+                            }}
+                            className={`rounded border px-1.5 py-1 font-mono text-[11px] font-semibold tabular-nums transition-colors ${
+                              selected
+                                ? 'border-slate-900 bg-slate-900 text-white'
+                                : 'border-[var(--border-control)] bg-white text-[var(--ink-primary)] hover:bg-[var(--bg-selected)]'
+                            }`}
+                          >
+                            ₱{amount}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -996,7 +1045,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
             <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-2.5">
               <div>
                 <p className="text-[11px] font-medium text-[var(--ink-muted)]">
-                  Estimated Burst Time (BT)
+                  Est. Machine Time
                 </p>
                 <p className="font-mono text-base font-bold tabular-nums text-[var(--ink-primary)]">
                   {isCustomQuote ? validManualDuration : estimate.burstMinutes}{' '}
@@ -1015,7 +1064,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
 
             <button
               type="submit"
-              disabled={checkoutMutation.isPending}
+              disabled={checkoutMutation.isPending || isCustomQuoteIncomplete}
               className="touch-target inline-flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {checkoutMutation.isPending ? (

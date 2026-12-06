@@ -63,30 +63,30 @@ const CATEGORY_CARDS = [
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Configure & Submit at Order Desk',
+    title: 'Configure & Submit',
     detail:
-      'Attach your file and pick your specs to get an instant duration estimate and ₱ total. Mixed categories split into independent machine tickets so quick prints never wait behind long fabrications.',
+      'Upload your file and pick print or fabrication options to see your estimated run time and ₱ total. Multiple items become separate tickets so quick prints never get stuck behind long jobs.',
     Icon: Layers,
   },
   {
     step: '02',
-    title: 'Pure SJF Queue Ordering',
+    title: 'Fastest Jobs First',
     detail:
-      'Pending tickets sort strictly by shortest estimated run time first. Equal durations break ties by earliest arrival time, with zero artificial priority aging.',
+      'Waiting tickets are ordered by shortest estimated machine time first so quick runs clear quickly. Jobs with the same duration are served in the order they arrived.',
     Icon: Clock,
   },
   {
     step: '03',
-    title: 'Non-Preemptive Machine Run',
+    title: 'Uninterrupted Machine Run',
     detail:
-      'Once a technician starts the #1 Next job on a printer or CNC mill, it runs uninterrupted until completion.',
+      'Once lab staff start the #1 Next ticket on a printer or CNC machine, it runs uninterrupted from start to finish before the next ticket begins.',
     Icon: Cpu,
   },
   {
     step: '04',
     title: 'Claim Stub & Counter Pickup',
     detail:
-      'Present your PrintForge claim stub when your order moves to Ready for Pickup, settle the ₱ balance, and collect your output.',
+      'Bring your batch claim code to the PrintForge counter when your ticket shows Ready for Pickup, settle the ₱ balance, and collect your finished work.',
     Icon: CheckCircle2,
   },
 ] as const
@@ -100,10 +100,10 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
         <div>
           <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--brand-amber)]">
-            Scheduling &amp; Fabrication Guide
+            HOW OUR QUEUE WORKS
           </p>
           <h1 className="mt-1 text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl">
-            How PrintForge Queue Order Works
+            How PrintForge Orders Work
           </h1>
         </div>
 
@@ -216,7 +216,7 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
             id="os-formulas-heading"
             className="text-sm font-semibold text-[var(--ink-primary)]"
           >
-            Operating Systems Scheduling Metrics
+            Queue Time &amp; Ticket Glossary
           </h2>
         </div>
 
