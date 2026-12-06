@@ -318,6 +318,21 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     expect(
       within(walkInDialog).getByText('CNC Milling · Custom Quote'),
     ).toBeInTheDocument()
+    expect(
+      within(walkInDialog).getByLabelText(/Est\. Machine Time \(min\)/i),
+    ).toBeInTheDocument()
+
+    // Submit is disabled until specs and quoted price (> ₱0) are filled
+    const submitWalkInBtn = within(walkInDialog).getByRole('button', {
+      name: /Queue Walk-In Job/i,
+    })
+    expect(submitWalkInBtn).toBeDisabled()
+
+    const priceInput = within(walkInDialog).getByLabelText(/Quoted Price/i)
+    expect(priceInput).toHaveAttribute('type', 'text')
+    expect(priceInput).toHaveAttribute('inputmode', 'decimal')
+    expect(priceInput).toHaveAttribute('placeholder', '0.00')
+    expect(priceInput).toHaveValue('')
 
     await user.type(
       within(walkInDialog).getByLabelText(
@@ -326,11 +341,13 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       '200x150mm matte black acrylic, chamfered edges',
     )
     await user.click(within(walkInDialog).getByRole('button', { name: '60m' }))
-    await user.clear(within(walkInDialog).getByLabelText(/Quoted Price/i))
-    await user.type(within(walkInDialog).getByLabelText(/Quoted Price/i), '450')
-    await user.click(
-      within(walkInDialog).getByRole('button', { name: /Queue Walk-In Job/i }),
-    )
+    await user.click(within(walkInDialog).getByRole('button', { name: '₱250' }))
+    expect(priceInput).toHaveValue('250')
+    expect(submitWalkInBtn).toBeEnabled()
+
+    await user.clear(priceInput)
+    await user.type(priceInput, '450')
+    await user.click(submitWalkInBtn)
 
     await waitFor(() => {
       const checkoutCall = fetchMock.mock.calls.find(([url]) =>

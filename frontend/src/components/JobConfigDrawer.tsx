@@ -946,7 +946,7 @@ export function JobConfigDrawer({
               <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-2.5">
                 <div>
                   <p className="text-[11px] font-medium text-[var(--ink-muted)]">
-                    Estimated Burst Time (BT)
+                    Est. Machine Time
                   </p>
                   <p className="font-mono text-base font-bold tabular-nums text-[var(--ink-primary)]">
                     {standardEstimate.burstMinutes} min
