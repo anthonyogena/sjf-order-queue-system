@@ -247,8 +247,8 @@ export function StudentStation() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="flex h-full min-w-0 flex-col gap-3.5">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <div className="flex h-full min-h-0 min-w-0 flex-col gap-3.5 lg:col-span-8">
           <ServicePresetGrid
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}
@@ -257,15 +257,17 @@ export function StudentStation() {
           />
         </div>
 
-        <CheckoutCartPanel
-          cartItems={cartItems}
-          requesterName={requesterName}
-          onRequesterNameChange={setRequesterName}
-          onEditItem={handleEditItem}
-          onRemoveItem={handleRemoveItem}
-          onClearCart={handleClearCart}
-          onCheckoutSuccess={handleCheckoutSuccess}
-        />
+        <div className="flex h-full min-h-0 min-w-0 flex-col lg:col-span-4">
+          <CheckoutCartPanel
+            cartItems={cartItems}
+            requesterName={requesterName}
+            onRequesterNameChange={setRequesterName}
+            onEditItem={handleEditItem}
+            onRemoveItem={handleRemoveItem}
+            onClearCart={handleClearCart}
+            onCheckoutSuccess={handleCheckoutSuccess}
+          />
+        </div>
       </div>
 
       <ReadOnlyLiveQueueTracker

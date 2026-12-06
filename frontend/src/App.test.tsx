@@ -85,9 +85,15 @@ describe('App routing, branding, and staff auth', () => {
     )
 
     expect(window.location.pathname).toBe('/how-it-works')
+    expect(screen.getByText(/HOW OUR QUEUE WORKS/i)).toBeInTheDocument()
     expect(
       screen.getByRole('heading', {
-        name: /How PrintForge Queue Order Works/i,
+        name: /How PrintForge Orders Work/i,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: /Queue Time & Ticket Glossary/i,
       }),
     ).toBeInTheDocument()
 

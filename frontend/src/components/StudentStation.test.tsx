@@ -210,6 +210,12 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByText('1 min + TBD').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('₱30.00 + TBD').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('2 separate job tickets')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Quick prints finish early without waiting on longer 3D or CNC jobs\./i,
+      ),
+    ).toBeInTheDocument()
 
     // Submit checkout
     await user.click(
