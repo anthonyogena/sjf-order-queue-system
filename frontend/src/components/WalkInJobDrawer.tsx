@@ -10,6 +10,7 @@ import { getApiErrorMessage } from '../api/orders'
 import { CATEGORY_GUIDANCE, JOB_CATEGORIES } from '../data/labPresets'
 import { useCheckoutOrders } from '../hooks/useOrders'
 import { formatFileSize, formatPhp } from '../utils/formatters'
+import { generateGuestClaimCode } from '../utils/guestCode'
 import {
   calculateJobEstimate,
   detectCategoryFromFilename,
@@ -240,7 +241,9 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
     setValidationError(null)
     const trimmedCustomer = customerName.trim()
     const resolvedCustomer =
-      trimmedCustomer.length > 0 ? trimmedCustomer : 'Walk-In Guest'
+      trimmedCustomer.length > 0
+        ? trimmedCustomer
+        : generateGuestClaimCode('Walk-In')
     const resolvedTitle =
       title.trim() ||
       fileName ||
@@ -342,7 +345,7 @@ export function WalkInJobDrawer({ onClose }: WalkInJobDrawerProps) {
               <input
                 id={customerId}
                 type="text"
-                placeholder="Walk-In Guest"
+                placeholder="Leave blank for auto Walk-In #XXX code"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 className={inputClass}

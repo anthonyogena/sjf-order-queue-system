@@ -13,6 +13,7 @@ import { getApiErrorMessage } from '../api/orders'
 import { useCheckoutOrders } from '../hooks/useOrders'
 import type { CheckoutItemPayload, CheckoutResponse } from '../types/order'
 import { formatPhp } from '../utils/formatters'
+import { generateGuestClaimCode } from '../utils/guestCode'
 import { toApiCategory, type CartItem } from '../utils/pricing'
 import { CategoryBadge } from './CategoryBadge'
 
@@ -167,7 +168,7 @@ export function CheckoutCartPanel({
     setValidationError(null)
     const trimmedName = requesterName.trim()
     const customerName =
-      trimmedName.length > 0 ? trimmedName : 'Station Guest'
+      trimmedName.length > 0 ? trimmedName : generateGuestClaimCode('Guest')
 
     const files: File[] = []
     const items: CheckoutItemPayload[] = cartItems.map((item) => {
@@ -334,7 +335,7 @@ export function CheckoutCartPanel({
               type="text"
               autoComplete="name"
               enterKeyHint="done"
-              placeholder="Station Guest"
+              placeholder="e.g., Juan Dela Cruz (optional)"
               value={requesterName}
               onChange={(e) => {
                 onRequesterNameChange(e.target.value)
@@ -349,7 +350,8 @@ export function CheckoutCartPanel({
               id={requesterHintId}
               className="text-[11px] leading-snug text-[var(--ink-muted)]"
             >
-              Leave blank to submit automatically as Station Guest.
+              Leave blank to auto-assign a unique Guest Claim Code (e.g., Guest
+              #7K2).
             </p>
           </div>
 

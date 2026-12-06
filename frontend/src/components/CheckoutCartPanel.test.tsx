@@ -58,6 +58,14 @@ describe('CheckoutCartPanel (Bounded Scroll & Expand Modal)', () => {
 
     expect(screen.getByText('1 job ticket')).toBeInTheDocument()
     expect(
+      screen.getByPlaceholderText('e.g., Juan Dela Cruz (optional)'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Leave blank to auto-assign a unique Guest Claim Code \(e\.g\., Guest #7K2\)\./i,
+      ),
+    ).toBeInTheDocument()
+    expect(
       screen.getByText(
         /Quick prints finish early without waiting on longer 3D or CNC jobs\./i,
       ),

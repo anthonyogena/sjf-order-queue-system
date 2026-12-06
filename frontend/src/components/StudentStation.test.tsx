@@ -29,15 +29,23 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     const user = userEvent.setup()
 
     let queuedOrders: ReturnType<typeof makeOrder>[] = []
+    let capturedGuestCode = ''
 
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (input) => {
+      .mockImplementation(async (input, init) => {
         const url = String(input)
         if (url.endsWith('/orders/checkout')) {
+          const body = init?.body as FormData
+          const payload = JSON.parse(String(body.get('payload'))) as {
+            customerName: string
+          }
+          capturedGuestCode = payload.customerName
+          expect(capturedGuestCode).toMatch(/^Guest #[A-HJ-NP-Z2-9]{3}$/)
+
           const ticket12 = makeOrder({
             id: 12,
-            customerName: 'Station Guest',
+            customerName: capturedGuestCode,
             orderItems: ['notes.pdf (Document Print)'],
             estimatedPrepTime: 1,
             category: 'DOCUMENT_PRINT',
@@ -50,7 +58,7 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
           })
           const ticket13 = makeOrder({
             id: 13,
-            customerName: 'Station Guest',
+            customerName: capturedGuestCode,
             orderItems: ['bracket.stl (3D Print)'],
             estimatedPrepTime: 34,
             category: 'THREE_D_PRINT',
@@ -65,7 +73,7 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
             statusText: 'Created',
             json: async () => ({
               batchCode: 'BATCH-105',
-              customerName: 'Station Guest',
+              customerName: capturedGuestCode,
               totalPrice: 440,
               totalEstimatedMinutes: 35,
               tickets: [
@@ -244,9 +252,77 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
 
     await user.click(within(stubDialog).getByRole('button', { name: /Done/i }))
 
-    // Submitted tickets are highlighted with the subtle "Your Order" badge on the live board
+    // Submitted tickets are highlighted with the subtle "Your Order" badge on the live board, and no redundant Your Orders bar appears
     expect(
       (await screen.findAllByText('Your Order')).length,
     ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText(/Your Orders:/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Clear ticket list/i })).toBeNull()
+    expect(capturedGuestCode).toMatch(/^Guest #[A-HJ-NP-Z2-9]{3}$/)
+  })
+
+  it('automatically prunes PICKED_UP and CANCELLED tickets from tracked localStorage', async () => {
+    window.localStorage.setItem(
+      'sjf-lab-submitted-tickets-v1',
+      JSON.stringify([
+        {
+          id: 9,
+          customerName: 'Guest #7K2',
+          estimatedPrepTime: 2,
+          submittedAt: '2026-12-05T10:00:00',
+        },
+        {
+          id: 8,
+          customerName: 'Guest #7K2',
+          estimatedPrepTime: 1,
+          submittedAt: '2026-12-05T09:00:00',
+        },
+      ]),
+    )
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('status=COMPLETED')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [
+            makeOrder({
+              id: 9,
+              status: 'COMPLETED',
+              customerName: 'Guest #7K2',
+              orderItems: ['thesis.pdf (Document Print)'],
+              completedAt: '2026-12-05T10:15:00',
+            }),
+            makeOrder({
+              id: 8,
+              status: 'PICKED_UP',
+              customerName: 'Guest #7K2',
+              orderItems: ['old.pdf (Document Print)'],
+              completedAt: '2026-12-05T09:05:00',
+            }),
+          ],
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    expect(await screen.findByText('Your Order')).toBeInTheDocument()
+    expect(screen.queryByText(/Your Orders:/i)).toBeNull()
+
+    await waitFor(() => {
+      const stored = JSON.parse(
+        window.localStorage.getItem('sjf-lab-submitted-tickets-v1') ?? '[]',
+      ) as Array<{ id: number }>
+      expect(stored.map((t) => t.id)).toEqual([9])
+    })
   })
 })

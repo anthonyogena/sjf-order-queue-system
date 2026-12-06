@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, Cpu } from 'lucide-react'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { getApiErrorMessage } from '../api/orders'
 import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import { useOrdersByStatus, usePendingQueue } from '../hooks/useOrders'
@@ -12,7 +12,7 @@ import { ErrorBanner } from './ErrorBanner'
 
 interface ReadOnlyLiveQueueTrackerProps {
   myTickets: readonly SubmittedTicketRecord[]
-  onClearMyTickets: () => void
+  onPruneInactiveTickets: (activeIds: ReadonlySet<number>) => void
 }
 
 function parseTimestamp(iso: string | null): number {
@@ -223,7 +223,7 @@ function TrackerColumn({
 
 export function ReadOnlyLiveQueueTracker({
   myTickets,
-  onClearMyTickets,
+  onPruneInactiveTickets,
 }: ReadOnlyLiveQueueTrackerProps) {
   const pendingQuery = usePendingQueue()
   const inProgressQuery = useOrdersByStatus('IN_PROGRESS')
@@ -272,30 +272,40 @@ export function ReadOnlyLiveQueueTracker({
     [myTickets],
   )
 
-  const statusByTicketId = useMemo(() => {
-    const map = new Map<number, string>()
-    activePending.forEach((o, idx) => {
-      map.set(o.id, `Queued #${idx + 1}`)
-    })
-    activeInProgress.forEach((o) => {
-      map.set(o.id, 'In Progress')
-    })
+  const activeTicketIds = useMemo(() => {
+    const ids = new Set<number>()
+    activePending.forEach((o) => ids.add(o.id))
+    activeInProgress.forEach((o) => ids.add(o.id))
     completedQuery.data
       ?.filter((o) => o.status === 'COMPLETED')
-      .forEach((o) => {
-        map.set(o.id, 'Ready for Pickup')
-      })
-    return map
+      .forEach((o) => ids.add(o.id))
+    return ids
   }, [activeInProgress, activePending, completedQuery.data])
+
+  const allQueriesReady =
+    pendingQuery.isSuccess &&
+    inProgressQuery.isSuccess &&
+    completedQuery.isSuccess &&
+    !pendingQuery.isFetching &&
+    !inProgressQuery.isFetching &&
+    !completedQuery.isFetching
+
+  useEffect(() => {
+    if (!allQueriesReady || myTickets.length === 0) {
+      return
+    }
+    const hasInactive = myTickets.some(
+      (ticket) => !activeTicketIds.has(ticket.id),
+    )
+    if (hasInactive) {
+      onPruneInactiveTickets(activeTicketIds)
+    }
+  }, [activeTicketIds, allQueriesReady, myTickets, onPruneInactiveTickets])
 
   const firstError =
     pendingQuery.error ?? inProgressQuery.error ?? completedQuery.error ?? null
   const hasAnyError =
     pendingQuery.isError || inProgressQuery.isError || completedQuery.isError
-  const isAnyPending =
-    pendingQuery.isPending ||
-    inProgressQuery.isPending ||
-    completedQuery.isPending
   const latestSuccessAt = Math.max(
     pendingQuery.dataUpdatedAt,
     inProgressQuery.dataUpdatedAt,
@@ -330,55 +340,6 @@ export function ReadOnlyLiveQueueTracker({
           Live Order Queue
         </h2>
       </div>
-
-      {myTickets.length > 0 ? (
-        <div
-          aria-label="Your recent tickets"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-primary)] bg-[var(--bg-selected)] px-3.5 py-2 text-xs"
-        >
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="font-semibold text-[var(--ink-primary)]">
-              Your Orders:
-            </span>
-            <ul role="list" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {myTickets.map((ticket) => {
-                const liveStatus = statusByTicketId.get(ticket.id)
-                const isReady = liveStatus === 'Ready for Pickup'
-                return (
-                  <li
-                    key={ticket.id}
-                    className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] tabular-nums ${
-                      isReady
-                        ? 'border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] font-semibold text-[var(--status-completed-ink)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    <span>#{ticket.id}</span>
-                    {ticket.category ? (
-                      <span className="font-sans text-[var(--ink-muted)]">
-                        {ticket.category}
-                      </span>
-                    ) : null}
-                    <span className="font-sans font-semibold">
-                      ·{' '}
-                      {liveStatus ??
-                        (isAnyPending ? 'Checking...' : 'Cleared')}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClearMyTickets}
-            className="touch-target shrink-0 rounded px-2 text-xs font-medium text-[var(--ink-muted)] underline hover:text-[var(--ink-primary)]"
-          >
-            Clear ticket list
-          </button>
-        </div>
-      ) : null}
 
       {hasAnyError && firstError && !isDismissed ? (
         <ErrorBanner

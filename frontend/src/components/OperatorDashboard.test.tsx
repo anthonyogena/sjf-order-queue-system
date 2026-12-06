@@ -300,6 +300,11 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       }),
     ).toBeInTheDocument()
     expect(
+      within(walkInDialog).getByPlaceholderText(
+        'Leave blank for auto Walk-In #XXX code',
+      ),
+    ).toBeInTheDocument()
+    expect(
       within(walkInDialog).getByRole('button', {
         name: /Standard Rate Calculator/i,
       }),
@@ -360,7 +365,7 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       expect(checkoutCall).toBeDefined()
       const body = checkoutCall?.[1]?.body as FormData
       const payload = String(body.get('payload'))
-      expect(payload).toContain('Walk-In Guest')
+      expect(payload).toMatch(/"customerName":"Walk-In #[A-HJ-NP-Z2-9]{3}"/)
       expect(payload).toContain('"category":"CNC_MILLING"')
       expect(payload).toContain('"estimatedPrepTime":60')
       expect(payload).toContain('"price":450')

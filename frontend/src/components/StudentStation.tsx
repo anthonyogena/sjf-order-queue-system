@@ -225,9 +225,15 @@ export function StudentStation() {
     })
   }, [])
 
-  const handleClearMyTickets = useCallback(() => {
-    setSubmittedTickets([])
-  }, [])
+  const handlePruneInactiveTickets = useCallback(
+    (activeIds: ReadonlySet<number>) => {
+      setSubmittedTickets((prev) => {
+        const next = prev.filter((t) => activeIds.has(t.id))
+        return next.length === prev.length ? prev : next
+      })
+    },
+    [],
+  )
 
   function scrollToCheckoutCart() {
     const target = document.getElementById('checkout-cart')
@@ -272,7 +278,7 @@ export function StudentStation() {
 
       <ReadOnlyLiveQueueTracker
         myTickets={submittedTickets}
-        onClearMyTickets={handleClearMyTickets}
+        onPruneInactiveTickets={handlePruneInactiveTickets}
       />
 
       {cartItems.length > 0 ? (
