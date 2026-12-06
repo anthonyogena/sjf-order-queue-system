@@ -235,6 +235,11 @@ export function StudentStation() {
     [],
   )
 
+  const handleNextCustomer = useCallback(() => {
+    setClaimStub(null)
+    setSubmittedTickets([])
+  }, [])
+
   function scrollToCheckoutCart() {
     const target = document.getElementById('checkout-cart')
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -243,7 +248,7 @@ export function StudentStation() {
   return (
     <main
       id="main-content"
-      className={`mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-4 sm:px-6 ${
+      className={`mx-auto flex w-full max-w-[1440px] flex-col gap-4 overflow-x-clip px-4 py-4 sm:px-6 ${
         cartItems.length > 0 ? 'pb-28 lg:pb-4' : ''
       }`}
     >
@@ -289,7 +294,7 @@ export function StudentStation() {
                 {cartItems.length} {cartItems.length === 1 ? 'job' : 'jobs'} in
                 cart
               </p>
-              <p className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
+              <p className="truncate font-mono text-xs tabular-nums text-[var(--ink-muted)]">
                 {hasPendingQuote
                   ? quotedItems.length > 0
                     ? `${totalDurationMinutes} min + TBD · ${formatPhp(totalPricePhp)} + TBD`
@@ -322,6 +327,7 @@ export function StudentStation() {
         <ClaimStubModal
           receipt={claimStub}
           onClose={() => setClaimStub(null)}
+          onNextCustomer={handleNextCustomer}
         />
       ) : null}
     </main>

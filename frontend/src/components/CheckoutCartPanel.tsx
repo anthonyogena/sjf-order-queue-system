@@ -226,14 +226,14 @@ export function CheckoutCartPanel({
         className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-well)] px-4 py-2.5">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <ShoppingCart
-              className="size-4 text-[var(--brand-amber)]"
+              className="size-4 shrink-0 text-[var(--brand-amber)]"
               aria-hidden="true"
             />
             <h2
               id="checkout-cart-heading"
-              className="text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
+              className="truncate text-sm font-semibold tracking-tight text-[var(--ink-primary)] sm:text-base"
             >
               Checkout Cart
             </h2>

@@ -250,7 +250,12 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     ).toBeGreaterThanOrEqual(1)
     expect(within(stubDialog).getByText('₱440.00')).toBeInTheDocument()
 
-    await user.click(within(stubDialog).getByRole('button', { name: /Done/i }))
+    expect(
+      within(stubDialog).getByRole('button', { name: /Done \/ Next Customer/i }),
+    ).toBeInTheDocument()
+    await user.click(
+      within(stubDialog).getByRole('button', { name: /Keep Tracking/i }),
+    )
 
     // Submitted tickets are highlighted with the subtle "Your Order" badge on the live board, and no redundant Your Orders bar appears
     expect(
@@ -324,5 +329,82 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
       ) as Array<{ id: number }>
       expect(stored.map((t) => t.id)).toEqual([9])
     })
+  })
+
+  it('resets Your Order highlight IDs on Done / Next Customer while keeping orders in the live queue', async () => {
+    const user = userEvent.setup()
+
+    const submittedOrder = makeOrder({
+      id: 25,
+      customerName: 'Guest #9P4',
+      orderItems: ['flyer.pdf (Document Print)'],
+      estimatedPrepTime: 1,
+      category: 'DOCUMENT_PRINT',
+      specsSummary: '4 pages × 1 copy · B&W · A4 · Single-sided',
+      price: 12,
+      batchCode: 'BATCH-125',
+    })
+    let queuedOrders: ReturnType<typeof makeOrder>[] = []
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/orders/checkout')) {
+        queuedOrders = [submittedOrder]
+        return {
+          ok: true,
+          status: 201,
+          statusText: 'Created',
+          json: async () => ({
+            batchCode: 'BATCH-125',
+            customerName: 'Guest #9P4',
+            totalPrice: 12,
+            totalEstimatedMinutes: 1,
+            tickets: [{ queuePosition: 1, order: submittedOrder }],
+          }),
+        } as Response
+      }
+      if (url.endsWith('/orders/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => queuedOrders,
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /Configure & Add Standard Lab Sheet/i,
+      }),
+    )
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /Add to Checkout/i,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: /Checkout & Submit Job/i }),
+    )
+
+    const stubDialog = await screen.findByRole('dialog')
+    await user.click(
+      within(stubDialog).getByRole('button', { name: /Done \/ Next Customer/i }),
+    )
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('Guest #9P4')).toBeInTheDocument()
+    expect(screen.queryByText('Your Order')).toBeNull()
+    expect(
+      window.localStorage.getItem('sjf-lab-submitted-tickets-v1'),
+    ).toBeNull()
   })
 })
