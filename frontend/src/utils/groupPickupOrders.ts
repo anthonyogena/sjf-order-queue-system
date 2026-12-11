@@ -1,4 +1,5 @@
 import type { Order } from '../types/order'
+import { formatPhp } from './formatters'
 
 export interface PickupOrderGroup {
   key: string
@@ -20,10 +21,11 @@ function parseTimestamp(iso: string | null | undefined): number {
   return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms
 }
 
-function isPendingCustomQuote(order: Order): boolean {
+export function isUnquotedOrder(order: Order): boolean {
   return (
-    Boolean(order.specsSummary?.startsWith('Custom Request ·')) &&
-    (order.price ?? 0) === 0
+    typeof order.price !== 'number' ||
+    !Number.isFinite(order.price) ||
+    order.price <= 0
   )
 }
 
@@ -78,13 +80,15 @@ export function groupPickupOrders(
 
     const rawTotal = orders.reduce((sum, order) => {
       const price =
-        typeof order.price === 'number' && Number.isFinite(order.price)
+        typeof order.price === 'number' &&
+        Number.isFinite(order.price) &&
+        order.price > 0
           ? order.price
           : 0
       return sum + price
     }, 0)
     const totalDuePhp = Math.round(rawTotal * 100) / 100
-    const hasPendingQuote = orders.some(isPendingCustomQuote)
+    const hasPendingQuote = orders.some(isUnquotedOrder)
 
     const remainingInBatch = bucket.batchCode
       ? activeSiblingOrders.filter((sibling) => {
@@ -137,6 +141,16 @@ export function groupPickupOrders(
     const bMaxId = Math.max(...b.orders.map((o) => o.id))
     return bMaxId - aMaxId
   })
+}
+
+export function formatPickupGroupTotalDue(group: PickupOrderGroup): string {
+  if (group.hasPendingQuote && group.totalDuePhp <= 0) {
+    return 'TBD'
+  }
+  if (group.hasPendingQuote && group.totalDuePhp > 0) {
+    return `${formatPhp(group.totalDuePhp)} + TBD`
+  }
+  return formatPhp(group.totalDuePhp)
 }
 
 export function formatPickupGroupCountLabel(group: PickupOrderGroup): string {

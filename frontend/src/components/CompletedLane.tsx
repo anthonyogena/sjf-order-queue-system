@@ -14,12 +14,13 @@ import type { Order } from '../types/order'
 import {
   computeTurnaroundSeconds,
   formatDuration,
-  formatPhp,
   formatTimestamp,
 } from '../utils/formatters'
 import {
   formatPickupGroupCountLabel,
+  formatPickupGroupTotalDue,
   groupPickupOrders,
+  isUnquotedOrder,
   stripTrailingCategorySuffix,
   type PickupOrderGroup,
 } from '../utils/groupPickupOrders'
@@ -108,7 +109,12 @@ const CompletedOrderItemRow = memo(function CompletedOrderItemRow({
             {cleanTitle}
           </span>
         </div>
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isUnquotedOrder(order) ? (
+            <span className="font-mono text-xs font-semibold text-amber-700">
+              TBD
+            </span>
+          ) : null}
           <QuotePriceControl
             order={order}
             className="font-mono text-xs font-semibold text-slate-700"
@@ -340,8 +346,7 @@ const PickupGroupCard = memo(function PickupGroupCard({
             Total Due
           </div>
           <div className="font-mono text-sm font-bold tabular-nums text-[var(--brand-amber)]">
-            {formatPhp(group.totalDuePhp)}
-            {group.hasPendingQuote ? ' + TBD' : ''}
+            {formatPickupGroupTotalDue(group)}
           </div>
         </div>
       </div>

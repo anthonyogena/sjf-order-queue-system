@@ -183,7 +183,7 @@ export function ServicePresetGrid({
             return (
               <article
                 key={preset.id}
-                className={`flex h-full min-h-[228px] min-w-0 flex-col justify-between gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-5 transition-colors hover:border-[var(--border-control)] ${theme.leftAccentClass}`}
+                className={`flex h-full min-w-0 flex-col justify-between rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-5 transition-colors hover:border-[var(--border-control)] ${theme.leftAccentClass}`}
               >
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -202,22 +202,16 @@ export function ServicePresetGrid({
                   </p>
                 </div>
 
-                <div className="mt-auto flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-3">
-                  <div className="flex items-end justify-between gap-2">
-                    <span
-                      className="min-w-0 truncate text-xs text-slate-500"
-                      title={preset.rateLabel}
-                    >
-                      {preset.rateLabel}
+                <div className="mt-4 border-t border-slate-100 pt-3">
+                  <p className="mb-2 text-xs leading-snug text-slate-500">
+                    {preset.rateLabel}
+                  </p>
+
+                  <div className="mb-2.5 flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-slate-500">Base price</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-[var(--ink-primary)]">
+                      {formatPhp(preset.basePricePhp)}
                     </span>
-                    <div className="shrink-0 text-right leading-tight">
-                      <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                        STARTS AT
-                      </div>
-                      <div className="font-mono text-sm font-bold tabular-nums text-[var(--ink-primary)]">
-                        {formatPhp(preset.basePricePhp)}
-                      </div>
-                    </div>
                   </div>
 
                   <button
@@ -238,7 +232,7 @@ export function ServicePresetGrid({
           })}
 
           {/* 6th Card: Custom Fabrication / Special Request */}
-          <article className="flex h-full min-h-[228px] min-w-0 flex-col justify-between gap-3 rounded-md border-2 border-dashed border-[var(--brand-amber)] bg-amber-50/35 p-5 transition-colors hover:bg-amber-50/70">
+          <article className="flex h-full min-w-0 flex-col justify-between rounded-md border-2 border-dashed border-[var(--brand-amber)] bg-amber-50/35 p-5 transition-colors hover:bg-amber-50/70">
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
@@ -259,22 +253,16 @@ export function ServicePresetGrid({
               </p>
             </div>
 
-            <div className="mt-auto flex flex-col gap-2.5 border-t border-amber-200/80 pt-3">
-              <div className="flex items-end justify-between gap-2">
-                <span
-                  className="min-w-0 truncate text-xs text-slate-500"
-                  title="Staff review after submission"
-                >
-                  Staff review after submission
+            <div className="mt-4 border-t border-amber-200/80 pt-3">
+              <p className="mb-2 text-xs leading-snug text-slate-500">
+                Quoted by lab staff after file review
+              </p>
+
+              <div className="mb-2.5 flex items-baseline justify-between gap-2">
+                <span className="text-xs text-slate-500">Base price</span>
+                <span className="font-mono text-sm font-bold text-[var(--brand-amber)]">
+                  Custom Quote
                 </span>
-                <div className="shrink-0 text-right leading-tight">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                    ESTIMATE
-                  </div>
-                  <div className="font-mono text-sm font-bold text-[var(--brand-amber)]">
-                    Custom Quote
-                  </div>
-                </div>
               </div>
 
               <button

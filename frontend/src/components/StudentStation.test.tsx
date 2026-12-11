@@ -141,12 +141,19 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     )
     expect(screen.queryByText('Hidden Picked Up')).toBeNull()
 
-    // Order Desk cards use unified STARTS AT / ESTIMATE pricing labels and 1-line rates
-    expect(screen.getAllByText('STARTS AT')).toHaveLength(5)
-    expect(screen.getByText('ESTIMATE')).toBeInTheDocument()
+    // Order Desk cards use clean 2-row Base price footers without STARTS AT/ESTIMATE labels
+    expect(screen.getAllByText('Base price')).toHaveLength(6)
+    expect(screen.queryByText('STARTS AT')).toBeNull()
+    expect(screen.queryByText('ESTIMATE')).toBeNull()
     expect(screen.getByText('Custom Quote')).toBeInTheDocument()
     expect(
       screen.getByText('₱3/page B&W · ₱10/page Colored'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('₱10/page Colored · Single or Duplex'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Quoted by lab staff after file review'),
     ).toBeInTheDocument()
 
     // Configure via preset card
@@ -563,6 +570,17 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
               status: 'COMPLETED',
               completedAt: '2026-12-05T10:08:00',
             }),
+            makeOrder({
+              id: 44,
+              customerName: 'Mia',
+              batchCode: 'BATCH-115',
+              orderItems: ['drone_frame.step (CNC Milling)'],
+              category: 'CNC_MILLING',
+              specsSummary: 'Custom Request · 200x150mm matte black acrylic',
+              price: 0,
+              status: 'COMPLETED',
+              completedAt: '2026-12-05T10:01:00',
+            }),
           ],
         } as Response
       }
@@ -601,5 +619,11 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     ).toBeNull()
     expect(within(readyCol).getByText('₱110.00')).toBeInTheDocument()
     expect(within(readyCol).getByText('₱120.00')).toBeInTheDocument()
+
+    // Fully unquoted group displays clean TBD (never ₱0.00 + TBD or ₱ TBD)
+    expect(within(readyCol).getByText('Mia')).toBeInTheDocument()
+    expect(within(readyCol).getAllByText('TBD')).toHaveLength(2)
+    expect(within(readyCol).queryByText(/₱0\.00 \+ TBD/i)).toBeNull()
+    expect(within(readyCol).queryByText(/₱ TBD/i)).toBeNull()
   })
 })

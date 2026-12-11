@@ -566,6 +566,18 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       createdAt: '2026-12-05T09:00:00',
       completedAt: '2026-12-05T09:08:00',
     })
+    const readyUnquoted = makeOrder({
+      id: 45,
+      customerName: 'Mia',
+      batchCode: 'BATCH-108',
+      orderItems: ['custom_jig.step (CNC Milling)'],
+      category: 'CNC_MILLING',
+      specsSummary: 'Custom Request · aluminum fixture',
+      price: 0,
+      status: 'COMPLETED',
+      createdAt: '2026-12-05T09:00:00',
+      completedAt: '2026-12-05T09:02:00',
+    })
 
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
@@ -592,7 +604,7 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
             ok: true,
             status: 200,
             statusText: 'OK',
-            json: async () => [readyFirst, readySecond],
+            json: async () => [readyFirst, readySecond, readyUnquoted],
           } as Response
         }
         if (url.endsWith('/orders/41/pickup') && init?.method === 'PATCH') {
@@ -651,6 +663,9 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     expect(within(readySection).getByText('id_photo.png')).toBeInTheDocument()
     expect(within(readySection).getByText('₱120.00')).toBeInTheDocument()
     expect(within(readySection).getByText('₱85.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('Mia')).toBeInTheDocument()
+    expect(within(readySection).getAllByText('TBD')).toHaveLength(2)
+    expect(within(readySection).queryByText(/₱0\.00 \+ TBD/i)).toBeNull()
 
     const confirmAllBtn = within(readySection).getByRole('button', {
       name: /Confirm All Picked Up \(2\)/i,

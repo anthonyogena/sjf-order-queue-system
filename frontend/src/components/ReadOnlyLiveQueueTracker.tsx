@@ -7,7 +7,9 @@ import type { Order } from '../types/order'
 import { formatDuration, formatPhp, formatTimestamp } from '../utils/formatters'
 import {
   formatPickupGroupCountLabel,
+  formatPickupGroupTotalDue,
   groupPickupOrders,
+  isUnquotedOrder,
   stripTrailingCategorySuffix,
   type PickupOrderGroup,
 } from '../utils/groupPickupOrders'
@@ -190,8 +192,7 @@ const PickupGroupTrackerCard = memo(function PickupGroupTrackerCard({
             Total Due
           </div>
           <div className="font-mono text-xs font-bold tabular-nums text-[var(--brand-amber)] sm:text-sm">
-            {formatPhp(group.totalDuePhp)}
-            {group.hasPendingQuote ? ' + TBD' : ''}
+            {formatPickupGroupTotalDue(group)}
           </div>
         </div>
       </div>
@@ -208,9 +209,7 @@ const PickupGroupTrackerCard = memo(function PickupGroupTrackerCard({
           const cleanTitle = stripTrailingCategorySuffix(
             order.orderItems[0] || order.originalFileName || 'PrintForge Job',
           )
-          const isPendingCustomQuote =
-            Boolean(order.specsSummary?.startsWith('Custom Request ·')) &&
-            (order.price ?? 0) === 0
+          const isUnquoted = isUnquotedOrder(order)
           return (
             <li
               key={order.id}
@@ -236,8 +235,12 @@ const PickupGroupTrackerCard = memo(function PickupGroupTrackerCard({
                   {cleanTitle}
                 </span>
               </div>
-              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-slate-700">
-                {isPendingCustomQuote ? '₱ TBD' : formatPhp(order.price)}
+              <span
+                className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${
+                  isUnquoted ? 'text-amber-700' : 'text-slate-700'
+                }`}
+              >
+                {isUnquoted ? 'TBD' : formatPhp(order.price)}
               </span>
             </li>
           )

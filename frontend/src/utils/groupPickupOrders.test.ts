@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeOrder } from '../test/factories'
 import {
   formatPickupGroupCountLabel,
+  formatPickupGroupTotalDue,
   groupPickupOrders,
   stripTrailingCategorySuffix,
 } from './groupPickupOrders'
@@ -128,7 +129,7 @@ describe('groupPickupOrders', () => {
     )
   })
 
-  it('flags hasPendingQuote when a Custom Request item still has zero price', () => {
+  it('flags hasPendingQuote and formats TBD totals cleanly for unquoted vs mixed groups', () => {
     const unquotedCustom = makeOrder({
       id: 31,
       customerName: 'Mia',
@@ -138,12 +139,40 @@ describe('groupPickupOrders', () => {
       price: 0,
       completedAt: '2026-12-05T11:00:00',
     })
+    const quotedSibling = makeOrder({
+      id: 32,
+      customerName: 'Noah',
+      batchCode: 'BATCH-301',
+      status: 'COMPLETED',
+      price: 150,
+      completedAt: '2026-12-05T11:05:00',
+    })
+    const unquotedSibling = makeOrder({
+      id: 33,
+      customerName: 'Noah',
+      batchCode: 'BATCH-301',
+      status: 'COMPLETED',
+      specsSummary: 'Custom Request · laser engraving',
+      price: null,
+      completedAt: '2026-12-05T11:06:00',
+    })
 
-    const groups = groupPickupOrders([unquotedCustom])
+    const groups = groupPickupOrders([
+      unquotedCustom,
+      quotedSibling,
+      unquotedSibling,
+    ])
 
-    expect(groups).toHaveLength(1)
+    expect(groups).toHaveLength(2)
+    expect(groups[0]?.customerName).toBe('Noah')
     expect(groups[0]?.hasPendingQuote).toBe(true)
-    expect(groups[0]?.totalDuePhp).toBe(0)
+    expect(groups[0]?.totalDuePhp).toBe(150)
+    expect(formatPickupGroupTotalDue(groups[0]!)).toBe('₱150.00 + TBD')
+
+    expect(groups[1]?.customerName).toBe('Mia')
+    expect(groups[1]?.hasPendingQuote).toBe(true)
+    expect(groups[1]?.totalDuePhp).toBe(0)
+    expect(formatPickupGroupTotalDue(groups[1]!)).toBe('TBD')
   })
 
   it('strips redundant trailing category suffixes from item titles', () => {

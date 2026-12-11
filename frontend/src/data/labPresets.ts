@@ -171,7 +171,7 @@ export const LAB_PRESETS: readonly ServicePreset[] = [
   buildPreset(
     'thesis-binding-print',
     'Thesis Colored Print Run',
-    '₱10/page Colored · Single/Duplex',
+    '₱10/page Colored · Single or Duplex',
     'Full-color academic manuscript run with double-sided option.',
     {
       category: 'Document Print',
