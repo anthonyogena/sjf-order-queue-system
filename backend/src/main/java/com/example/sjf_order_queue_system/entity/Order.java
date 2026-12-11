@@ -82,4 +82,10 @@ public class Order {
     @Column(name = "picked_up_by")
     private String pickedUpBy;
 
+    @Column(name = "failed_pickup_at")
+    private Instant failedPickupAt;
+
+    @Column(name = "failed_pickup_by")
+    private String failedPickupBy;
+
 }

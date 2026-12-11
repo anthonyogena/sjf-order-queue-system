@@ -3,6 +3,7 @@ export type OrderStatus =
   | 'IN_PROGRESS'
   | 'COMPLETED'
   | 'PICKED_UP'
+  | 'FAILED_PICKUP'
   | 'CANCELLED'
 
 export type ApiJobCategory =
@@ -31,6 +32,8 @@ export interface Order {
   hasFile?: boolean
   pickedUpAt?: string | null
   pickedUpBy?: string | null
+  failedPickupAt?: string | null
+  failedPickupBy?: string | null
   waitingSeconds: number
   priorityScore: number
 }

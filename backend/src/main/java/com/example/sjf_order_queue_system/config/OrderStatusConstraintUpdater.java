@@ -34,7 +34,7 @@ public class OrderStatusConstraintUpdater implements ApplicationRunner {
 
                     ALTER TABLE public.orders
                         ADD CONSTRAINT orders_order_status_check
-                        CHECK (order_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'PICKED_UP', 'CANCELLED'));
+                        CHECK (order_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'PICKED_UP', 'FAILED_PICKUP', 'CANCELLED'));
                 END IF;
             END $$;
             """;

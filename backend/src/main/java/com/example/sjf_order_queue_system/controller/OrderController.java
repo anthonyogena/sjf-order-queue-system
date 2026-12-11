@@ -3,6 +3,7 @@ package com.example.sjf_order_queue_system.controller;
 import com.example.sjf_order_queue_system.dto.CheckoutRequest;
 import com.example.sjf_order_queue_system.dto.CheckoutResponse;
 import com.example.sjf_order_queue_system.dto.OrderFileDownload;
+import com.example.sjf_order_queue_system.dto.OrderQuoteRequest;
 import com.example.sjf_order_queue_system.dto.OrderRequest;
 import com.example.sjf_order_queue_system.dto.OrderResponse;
 import com.example.sjf_order_queue_system.dto.QueueMetricsResponse;
@@ -125,8 +126,24 @@ public class OrderController {
         return ResponseEntity.ok(orderService.pickupOrder(id, staffId));
     }
 
+    @PatchMapping("/{id}/failed-pickup")
+    @Operation(summary = "Mark a COMPLETED order as FAILED_PICKUP when it is not collected (Staff Bearer auth required)")
+    public ResponseEntity<OrderResponse> markFailedPickup(
+            @PathVariable Long id,
+            @RequestAttribute(name = StaffAuthFilter.STAFF_ID_ATTRIBUTE, required = false) String staffId) {
+        return ResponseEntity.ok(orderService.markFailedPickup(id, staffId));
+    }
+
+    @PatchMapping("/{id}/quote")
+    @Operation(summary = "Set a custom quoted price and optional PENDING burst time (Staff Bearer auth required)")
+    public ResponseEntity<OrderResponse> updateQuote(
+            @PathVariable Long id,
+            @Valid @RequestBody OrderQuoteRequest request) {
+        return ResponseEntity.ok(orderService.updateQuote(id, request));
+    }
+
     @GetMapping("/archive")
-    @Operation(summary = "List PICKED_UP and CANCELLED orders sorted by most recent activity")
+    @Operation(summary = "List PICKED_UP, FAILED_PICKUP, and CANCELLED orders sorted by most recent activity")
     public ResponseEntity<List<OrderResponse>> getArchivedOrders() {
         return ResponseEntity.ok(orderService.getArchivedOrders());
     }

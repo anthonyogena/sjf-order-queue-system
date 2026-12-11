@@ -28,6 +28,8 @@ public record OrderResponse (
         boolean hasFile,
         Instant pickedUpAt,
         String pickedUpBy,
+        Instant failedPickupAt,
+        String failedPickupBy,
         long waitingSeconds,
         double priorityScore
 ) {}
