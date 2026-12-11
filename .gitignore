@@ -7,3 +7,7 @@ frontend/node_modules/
 frontend/dist/
 uploads/
 backend/uploads/
+
+# Local AI coding agent skills
+.agent/
+.opencode/
