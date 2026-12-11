@@ -493,4 +493,96 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     await user.click(within(expandDialog).getByRole('button', { name: /Done/i }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+
+  it('groups Ready for Pickup tickets by customer and batch with partial-batch status and combined Total Due', async () => {
+    window.localStorage.setItem(
+      'sjf-lab-submitted-tickets-v1',
+      JSON.stringify([
+        {
+          id: 41,
+          customerName: 'Guest #QA5',
+          estimatedPrepTime: 2,
+          submittedAt: '2026-12-05T10:00:00',
+        },
+      ]),
+    )
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/orders/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [
+            makeOrder({
+              id: 43,
+              customerName: 'Guest #QA5',
+              batchCode: 'BATCH-111',
+              orderItems: ['bracket.stl (3D Print)'],
+              category: 'THREE_D_PRINT',
+              status: 'PENDING',
+              estimatedPrepTime: 25,
+            }),
+          ],
+        } as Response
+      }
+      if (url.includes('status=COMPLETED')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [
+            makeOrder({
+              id: 41,
+              customerName: 'Guest #QA5',
+              batchCode: 'BATCH-111',
+              orderItems: ['notes.pdf (Document Print)'],
+              category: 'DOCUMENT_PRINT',
+              price: 110,
+              status: 'COMPLETED',
+              completedAt: '2026-12-05T10:05:00',
+            }),
+            makeOrder({
+              id: 42,
+              customerName: 'Guest #QA5',
+              batchCode: 'BATCH-111',
+              orderItems: ['portrait.png (Photo Batch)'],
+              category: 'PHOTO_BATCH',
+              price: 120,
+              status: 'COMPLETED',
+              completedAt: '2026-12-05T10:08:00',
+            }),
+          ],
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    const liveSection = screen
+      .getByRole('heading', { name: /Live Order Queue/i })
+      .closest('section')!
+    const readyCol = within(liveSection)
+      .getByRole('heading', { name: /Ready for Pickup/i })
+      .closest('.rounded-lg') as HTMLElement
+
+    expect(
+      await within(readyCol).findByText('Guest #QA5'),
+    ).toBeInTheDocument()
+    expect(within(readyCol).getByText('Your Order')).toBeInTheDocument()
+    expect(within(readyCol).getByText('BATCH-111')).toBeInTheDocument()
+    expect(
+      within(readyCol).getByText('2 of 3 items ready · 1 still running'),
+    ).toBeInTheDocument()
+    expect(within(readyCol).getByText('₱230.00')).toBeInTheDocument()
+    expect(within(readyCol).getByText(/Ticket #41/i)).toBeInTheDocument()
+    expect(within(readyCol).getByText(/Ticket #42/i)).toBeInTheDocument()
+  })
 })

@@ -5,6 +5,11 @@ import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import { useOrdersByStatus, usePendingQueue } from '../hooks/useOrders'
 import type { Order } from '../types/order'
 import { formatDuration, formatPhp, formatTimestamp } from '../utils/formatters'
+import {
+  formatPickupGroupCountLabel,
+  groupPickupOrders,
+  type PickupOrderGroup,
+} from '../utils/groupPickupOrders'
 import { fromApiCategory } from '../utils/pricing'
 import type { SubmittedTicketRecord } from '../utils/storage'
 import { CategoryBadge } from './CategoryBadge'
@@ -136,6 +141,205 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
     </article>
   )
 })
+
+const PickupGroupTrackerCard = memo(function PickupGroupTrackerCard({
+  group,
+  myTicketIds,
+}: {
+  group: PickupOrderGroup
+  myTicketIds: ReadonlySet<number>
+}) {
+  const isMine = group.orders.some((order) => myTicketIds.has(order.id))
+  const countLabel = formatPickupGroupCountLabel(group)
+
+  return (
+    <article
+      className={`min-w-0 rounded-md border p-3 ${
+        isMine
+          ? 'border-[var(--accent-primary)] bg-[var(--bg-selected)]'
+          : 'border-[var(--border-hairline)] bg-[var(--bg-panel)]'
+      }`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <h4 className="truncate text-xs font-semibold text-[var(--ink-primary)] sm:text-sm">
+              {group.customerName}
+            </h4>
+            {isMine ? (
+              <span className="rounded-full border border-[var(--brand-amber)] bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                Your Order
+              </span>
+            ) : null}
+            {group.batchCode ? (
+              <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
+                {group.batchCode}
+              </span>
+            ) : null}
+          </div>
+          {group.remainingInBatch > 0 ? (
+            <p className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+              {countLabel}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="shrink-0 text-right">
+          <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
+            Total Due
+          </div>
+          <div className="font-mono text-xs font-bold tabular-nums text-[var(--brand-amber)] sm:text-sm">
+            {formatPhp(group.totalDuePhp)}
+            {group.hasPendingQuote ? ' + TBD' : ''}
+          </div>
+        </div>
+      </div>
+
+      <ul
+        role="list"
+        className="mt-2.5 m-0 list-none space-y-1.5 border-t border-[var(--border-hairline)] p-0 pt-2"
+      >
+        {group.orders.map((order) => {
+          const categoryLabel =
+            fromApiCategory(order.category) ??
+            extractOrderCategories(order.orderItems)[0] ??
+            'Shop Job'
+          const itemTitle =
+            order.orderItems[0] || order.originalFileName || 'PrintForge Job'
+          return (
+            <li
+              key={order.id}
+              className="text-xs leading-snug text-[var(--ink-primary)] wrap-anywhere"
+            >
+              <span className="font-mono font-semibold tabular-nums">
+                Ticket #{order.id}
+              </span>
+              <span className="text-[var(--ink-muted)]">
+                {' '}
+                · {categoryLabel} ·{' '}
+              </span>
+              <span className="font-medium">{itemTitle}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </article>
+  )
+})
+
+function PickupTrackerColumn({
+  title,
+  emptyMessage,
+  groups,
+  readyTicketCount,
+  isPending,
+  isError,
+  myTicketIds,
+  headerClass,
+  countClass,
+}: {
+  title: string
+  emptyMessage: string
+  groups: PickupOrderGroup[]
+  readyTicketCount: number
+  isPending: boolean
+  isError: boolean
+  myTicketIds: ReadonlySet<number>
+  headerClass: string
+  countClass: string
+}) {
+  const [isExpanded, setIsExpanded] = useState(false)
+
+  function renderGroupList(inModal: boolean) {
+    return (
+      <ol
+        role="list"
+        className={
+          inModal
+            ? 'm-0 list-none space-y-3 p-0'
+            : 'm-0 max-h-[420px] min-h-0 list-none space-y-3 overflow-y-auto p-0 pr-1'
+        }
+      >
+        {groups.map((group) => (
+          <li key={inModal ? `expanded-${group.key}` : group.key}>
+            <PickupGroupTrackerCard group={group} myTicketIds={myTicketIds} />
+          </li>
+        ))}
+      </ol>
+    )
+  }
+
+  return (
+    <div className="flex min-h-[340px] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
+      <div
+        className={`flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2.5 ${headerClass}`}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          <h3 className="truncate text-sm font-semibold tracking-tight">
+            {title}
+          </h3>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {readyTicketCount > 2 || groups.length > 2 ? (
+            <button
+              type="button"
+              onClick={() => setIsExpanded(true)}
+              aria-label={`Expand ${title}`}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors hover:bg-[var(--bg-selected)] ${countClass}`}
+            >
+              <Maximize2 className="size-3 shrink-0" aria-hidden="true" />
+              <span>Expand</span>
+            </button>
+          ) : null}
+          <span
+            className={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${countClass}`}
+          >
+            {readyTicketCount}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-well)] p-3.5">
+        {isPending ? (
+          <div role="status" aria-busy="true" className="space-y-2.5">
+            <span className="visually-hidden">Loading {title}</span>
+            {[0, 1].map((item) => (
+              <div
+                key={item}
+                className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3"
+              >
+                <div className="h-3.5 w-20 rounded bg-[var(--bg-track)]" />
+                <div className="mt-2 h-4 w-4/5 rounded bg-[var(--bg-track)]" />
+                <div className="mt-2.5 h-3 w-32 rounded bg-[var(--bg-track)]" />
+              </div>
+            ))}
+          </div>
+        ) : groups.length > 0 ? (
+          renderGroupList(false)
+        ) : !isError ? (
+          <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+            {emptyMessage}
+          </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-10 text-center text-xs text-[var(--ink-muted)]">
+            Waiting for connection to restore.
+          </div>
+        )}
+      </div>
+
+      {isExpanded && groups.length > 0 ? (
+        <LaneExpandModal
+          title={title}
+          count={readyTicketCount}
+          onClose={() => setIsExpanded(false)}
+        >
+          {renderGroupList(true)}
+        </LaneExpandModal>
+      ) : null}
+    </div>
+  )
+}
 
 function TrackerColumn({
   title,
@@ -306,6 +510,15 @@ export function ReadOnlyLiveQueueTracker({
       })
   }, [completedQuery.data])
 
+  const pickupGroups = useMemo(
+    () =>
+      groupPickupOrders(recentCompleted, [
+        ...activePending,
+        ...activeInProgress,
+      ]),
+    [activeInProgress, activePending, recentCompleted],
+  )
+
   const myTicketIds = useMemo(
     () => new Set(myTickets.map((t) => t.id)),
     [myTickets],
@@ -415,17 +628,16 @@ export function ReadOnlyLiveQueueTracker({
           Icon={Cpu}
         />
 
-        <TrackerColumn
+        <PickupTrackerColumn
           title="Ready for Pickup"
           emptyMessage="Completed jobs ready for pickup at the lab counter will appear here."
-          orders={recentCompleted}
+          groups={pickupGroups}
+          readyTicketCount={recentCompleted.length}
           isPending={completedQuery.isPending}
           isError={completedQuery.isError}
-          showCompletedAt
           myTicketIds={myTicketIds}
           headerClass="bg-[var(--status-completed-header)] text-[var(--status-completed-ink)]"
           countClass="border border-[var(--status-completed-border)] bg-[var(--bg-panel)] text-[var(--status-completed-ink)]"
-          Icon={CheckCircle2}
         />
       </div>
     </section>
