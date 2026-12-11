@@ -63,30 +63,30 @@ const CATEGORY_CARDS = [
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Configure & Submit',
+    title: 'Upload & Customize',
     detail:
-      'Upload your file and pick print or fabrication options to see your estimated run time and ₱ total. Multiple items become separate tickets so quick prints never get stuck behind long jobs.',
+      'Upload your file, pick your paper, photo, or material specs, and see your upfront ₱ total and machine time. Multiple items become separate tickets so quick prints never get stuck behind long fabrication runs.',
     Icon: Layers,
   },
   {
     step: '02',
-    title: 'Fastest Jobs First',
+    title: 'Quick Jobs Go First',
     detail:
-      'Waiting tickets are ordered by shortest estimated machine time first so quick runs clear quickly. Jobs with the same duration are served in the order they arrived.',
+      'Shorter print and photo jobs automatically move ahead in line so you never wait behind hour-long 3D or CNC builds. Jobs with the same run time are processed first-come, first-served.',
     Icon: Clock,
   },
   {
     step: '03',
-    title: 'Uninterrupted Machine Run',
+    title: 'Dedicated Machine Run',
     detail:
-      'Once lab staff start the #1 Next ticket on a printer or CNC machine, it runs uninterrupted from start to finish before the next ticket begins.',
+      'Once a technician starts your #1 Next ticket, your job runs straight through from start to finish without interruption.',
     Icon: Cpu,
   },
   {
     step: '04',
-    title: 'Claim Stub & Counter Pickup',
+    title: 'Pay & Pick Up at the Counter',
     detail:
-      'Bring your batch claim code to the PrintForge counter when your ticket shows Ready for Pickup, settle the ₱ balance, and collect your finished work.',
+      'When your ticket switches to Ready for Pickup on the Live Order Queue, bring your Ticket # or Guest Claim Code to the counter to settle your balance and claim your order.',
     Icon: CheckCircle2,
   },
 ] as const
@@ -100,11 +100,15 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
         <div>
           <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--brand-amber)]">
-            HOW OUR QUEUE WORKS
+            CUSTOMER GUIDE
           </p>
           <h1 className="mt-1 text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl">
-            How PrintForge Orders Work
+            How to Order &amp; Pick Up at PrintForge
           </h1>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+            Upload your files, check upfront pricing and machine times, and
+            track your order live until it is ready at the counter.
+          </p>
         </div>
 
         <button
@@ -122,7 +126,7 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
           id="sjf-flow-heading"
           className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
         >
-          End-to-End Queue Lifecycle
+          HOW YOUR ORDER MOVES THROUGH THE SHOP
         </h2>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {WORKFLOW_STEPS.map(({ step, title, detail, Icon }) => (
@@ -155,7 +159,7 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
           id="burst-rates-heading"
           className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
         >
-          Turnaround Estimates &amp; Pricing by Machine Category
+          SUPPORTED FILES, MACHINE TIMES &amp; PRICING
         </h2>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {CATEGORY_CARDS.map((card) => (
@@ -183,7 +187,7 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
               <div className="space-y-1.5 text-xs">
                 <div>
                   <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                    Estimated Turnaround
+                    Typical Machine Time
                   </span>
                   <p className="mt-0.5 leading-relaxed text-[var(--ink-primary)]">
                     {card.turnaroundSummary}
@@ -216,41 +220,42 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
             id="os-formulas-heading"
             className="text-sm font-semibold text-[var(--ink-primary)]"
           >
-            Queue Time &amp; Ticket Glossary
+            Reading Your Ticket Numbers
           </h2>
         </div>
 
         <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
             <dt className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
-              AT · Arrival Time
+              Submitted (AT)
             </dt>
             <dd className="mt-1 text-xs text-[var(--ink-muted)]">
-              Timestamp when your order enters the waiting queue.
+              The exact time your order entered the shop queue.
             </dd>
           </div>
           <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
             <dt className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
-              BT · Burst Time
+              Est. Time (BT)
             </dt>
             <dd className="mt-1 text-xs text-[var(--ink-muted)]">
-              Upfront estimated machine run duration in minutes.
+              Estimated machine run time in minutes based on your specs.
             </dd>
           </div>
           <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
             <dt className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
-              WT · Waiting Time
+              Wait (WT)
             </dt>
             <dd className="mt-1 text-xs text-[var(--ink-muted)]">
-              Time spent waiting in queue before a technician starts the job.
+              How long your ticket waited in line before a technician started it.
             </dd>
           </div>
           <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] p-3">
             <dt className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
-              TAT · Turnaround Time
+              Total Time (TAT)
             </dt>
             <dd className="mt-1 text-xs text-[var(--ink-muted)]">
-              Total elapsed time from order submission until machine completion.
+              Total time from order submission until your job finished on the
+              machine.
             </dd>
           </div>
         </dl>
