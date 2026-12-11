@@ -8,6 +8,7 @@ import { formatDuration, formatPhp, formatTimestamp } from '../utils/formatters'
 import {
   formatPickupGroupCountLabel,
   groupPickupOrders,
+  stripTrailingCategorySuffix,
   type PickupOrderGroup,
 } from '../utils/groupPickupOrders'
 import { fromApiCategory } from '../utils/pricing'
@@ -197,28 +198,47 @@ const PickupGroupTrackerCard = memo(function PickupGroupTrackerCard({
 
       <ul
         role="list"
-        className="mt-2.5 m-0 list-none space-y-1.5 border-t border-[var(--border-hairline)] p-0 pt-2"
+        className="mt-2.5 m-0 list-none border-t border-[var(--border-hairline)] p-0 pt-1"
       >
         {group.orders.map((order) => {
-          const categoryLabel =
+          const resolvedCategory =
             fromApiCategory(order.category) ??
             extractOrderCategories(order.orderItems)[0] ??
-            'Shop Job'
-          const itemTitle =
-            order.orderItems[0] || order.originalFileName || 'PrintForge Job'
+            null
+          const cleanTitle = stripTrailingCategorySuffix(
+            order.orderItems[0] || order.originalFileName || 'PrintForge Job',
+          )
+          const isPendingCustomQuote =
+            Boolean(order.specsSummary?.startsWith('Custom Request ·')) &&
+            (order.price ?? 0) === 0
           return (
             <li
               key={order.id}
-              className="text-xs leading-snug text-[var(--ink-primary)] wrap-anywhere"
+              className="flex items-center justify-between gap-2 border-b border-slate-100 py-1.5 last:border-b-0"
             >
-              <span className="font-mono font-semibold tabular-nums">
-                Ticket #{order.id}
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-700">
+                  #{order.id}
+                </span>
+                {resolvedCategory ? (
+                  <span className="shrink-0">
+                    <CategoryBadge category={resolvedCategory} />
+                  </span>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-700">
+                    Shop Job
+                  </span>
+                )}
+                <span
+                  className="truncate text-xs font-medium text-slate-800"
+                  title={cleanTitle}
+                >
+                  {cleanTitle}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-slate-700">
+                {isPendingCustomQuote ? '₱ TBD' : formatPhp(order.price)}
               </span>
-              <span className="text-[var(--ink-muted)]">
-                {' '}
-                · {categoryLabel} ·{' '}
-              </span>
-              <span className="font-medium">{itemTitle}</span>
             </li>
           )
         })}

@@ -145,3 +145,11 @@ export function formatPickupGroupCountLabel(group: PickupOrderGroup): string {
   }
   return `${group.orders.length} ${group.orders.length === 1 ? 'item' : 'items'} ready`
 }
+
+const TRAILING_CATEGORY_SUFFIX =
+  /\s*\((Document Print|Photo Batch|3D Print|CNC Milling|Custom Spec)\)\s*$/i
+
+export function stripTrailingCategorySuffix(title: string): string {
+  const cleaned = title.replace(TRAILING_CATEGORY_SUFFIX, '').trim()
+  return cleaned || title.trim()
+}

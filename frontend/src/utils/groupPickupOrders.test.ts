@@ -3,6 +3,7 @@ import { makeOrder } from '../test/factories'
 import {
   formatPickupGroupCountLabel,
   groupPickupOrders,
+  stripTrailingCategorySuffix,
 } from './groupPickupOrders'
 
 describe('groupPickupOrders', () => {
@@ -143,5 +144,23 @@ describe('groupPickupOrders', () => {
     expect(groups).toHaveLength(1)
     expect(groups[0]?.hasPendingQuote).toBe(true)
     expect(groups[0]?.totalDuePhp).toBe(0)
+  })
+
+  it('strips redundant trailing category suffixes from item titles', () => {
+    expect(stripTrailingCategorySuffix('thesis.pdf (Document Print)')).toBe(
+      'thesis.pdf',
+    )
+    expect(stripTrailingCategorySuffix('bracket.dxf (CNC Milling)')).toBe(
+      'bracket.dxf',
+    )
+    expect(stripTrailingCategorySuffix('chassis.stl (3D Print)')).toBe(
+      'chassis.stl',
+    )
+    expect(stripTrailingCategorySuffix('portrait.png (Photo Batch)')).toBe(
+      'portrait.png',
+    )
+    expect(stripTrailingCategorySuffix('Custom Drone Frame')).toBe(
+      'Custom Drone Frame',
+    )
   })
 })

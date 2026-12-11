@@ -20,6 +20,7 @@ import {
 import {
   formatPickupGroupCountLabel,
   groupPickupOrders,
+  stripTrailingCategorySuffix,
   type PickupOrderGroup,
 } from '../utils/groupPickupOrders'
 import { fromApiCategory } from '../utils/pricing'
@@ -75,6 +76,7 @@ const CompletedOrderItemRow = memo(function CompletedOrderItemRow({
     ? [mappedCategory]
     : extractOrderCategories(order.orderItems)
   const singleCategory = categories.length === 1 ? categories[0] : null
+  const primaryCategory = categories[0] ?? null
   const leftAccent = singleCategory
     ? CATEGORY_THEME[singleCategory].leftAccentClass
     : ''
@@ -82,34 +84,53 @@ const CompletedOrderItemRow = memo(function CompletedOrderItemRow({
     order.createdAt,
     order.completedAt,
   )
+  const cleanTitle = stripTrailingCategorySuffix(
+    order.orderItems[0] || order.originalFileName || 'PrintForge Job',
+  )
+  const remainingItems = order.orderItems.slice(1)
 
   return (
     <li className={`min-w-0 p-2.5 ${leftAccent}`}>
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
-            Ticket #{order.id}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-700">
+            #{order.id}
           </span>
-          {categories.map((cat) => (
-            <CategoryBadge key={cat} category={cat} />
-          ))}
+          {primaryCategory ? (
+            <span className="shrink-0">
+              <CategoryBadge category={primaryCategory} />
+            </span>
+          ) : null}
+          <span
+            className="truncate text-xs font-medium text-slate-800"
+            title={cleanTitle}
+          >
+            {cleanTitle}
+          </span>
         </div>
-        <QuotePriceControl order={order} prefix="Due: " />
+        <div className="shrink-0">
+          <QuotePriceControl
+            order={order}
+            className="font-mono text-xs font-semibold text-slate-700"
+          />
+        </div>
       </div>
 
-      <ul
-        role="list"
-        className="mt-1.5 m-0 list-none space-y-0.5 p-0 text-xs font-medium leading-relaxed text-[var(--ink-primary)]"
-      >
-        {order.orderItems.map((item, idx) => (
-          <li key={`${order.id}-item-${idx}`} className="wrap-anywhere">
-            {item}
-          </li>
-        ))}
-      </ul>
+      {remainingItems.length > 0 ? (
+        <ul
+          role="list"
+          className="mt-1 m-0 list-none space-y-0.5 p-0 text-xs font-medium leading-relaxed text-slate-700"
+        >
+          {remainingItems.map((item, idx) => (
+            <li key={`${order.id}-item-${idx + 1}`} className="wrap-anywhere">
+              {stripTrailingCategorySuffix(item)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {order.specsSummary ? (
-        <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)] wrap-anywhere">
+        <p className="mt-1.5 text-[11px] leading-snug text-[var(--ink-muted)] wrap-anywhere">
           {order.specsSummary}
         </p>
       ) : null}
@@ -327,7 +348,7 @@ const PickupGroupCard = memo(function PickupGroupCard({
 
       <ul
         role="list"
-        className="mt-2.5 m-0 list-none divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-0"
+        className="mt-2.5 m-0 list-none divide-y divide-slate-100 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-0"
       >
         {group.orders.map((order) => (
           <CompletedOrderItemRow

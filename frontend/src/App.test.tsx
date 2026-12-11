@@ -108,6 +108,10 @@ describe('App routing, branding, and staff auth', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Submitted (AT)')).toBeInTheDocument()
     expect(screen.getByText('Total Time (TAT)')).toBeInTheDocument()
+    expect(screen.getByText('Custom Spec')).toBeInTheDocument()
+    expect(screen.getByText('Custom Quote')).toBeInTheDocument()
+    expect(screen.getByText('Black & White')).toBeInTheDocument()
+    expect(screen.getByText('₱3 / page')).toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', { name: /Back to Order Desk/i }),

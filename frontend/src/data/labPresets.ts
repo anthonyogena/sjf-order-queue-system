@@ -145,7 +145,7 @@ export const LAB_PRESETS: readonly ServicePreset[] = [
   buildPreset(
     'standard-lab-sheet',
     'Standard Lab Sheet (1–5 pages)',
-    '₱3/pg B&W · ₱10/pg Color',
+    '₱3/page B&W · ₱10/page Colored',
     'Laser document print on A4, Short, or Long bond paper.',
     {
       category: 'Document Print',
@@ -159,7 +159,7 @@ export const LAB_PRESETS: readonly ServicePreset[] = [
   buildPreset(
     'photo-print-batch',
     'Photo & ID Print Batch',
-    'ID Packs ₱20–₱30 · 4×6 ₱15 · A4 ₱45',
+    'ID ₱20–₱30 · 4×6 ₱15 · A4 ₱45',
     '1×1, 2×2, Passport ID packages or glossy/matte photo prints.',
     {
       category: 'Photo Batch',
@@ -171,7 +171,7 @@ export const LAB_PRESETS: readonly ServicePreset[] = [
   buildPreset(
     'thesis-binding-print',
     'Thesis Colored Print Run',
-    '₱10/pg Color · Duplex Ready',
+    '₱10/page Colored · Single/Duplex',
     'Full-color academic manuscript run with double-sided option.',
     {
       category: 'Document Print',
@@ -185,7 +185,7 @@ export const LAB_PRESETS: readonly ServicePreset[] = [
   buildPreset(
     'pla-prototype-3d',
     'PLA Prototype 3D Print',
-    '₱50 setup + ₱8–₱12/g',
+    '₱50 setup + ₱8–₱12/g filament',
     'Standard 0.20mm filament fabrication bed slot (PLA, PETG, or ABS).',
     {
       category: '3D Print',
@@ -197,7 +197,7 @@ export const LAB_PRESETS: readonly ServicePreset[] = [
   buildPreset(
     'cnc-aluminum-bracket',
     'CNC Aluminum Bracket',
-    '₱120–₱280 base × complexity',
+    '₱120–₱280 stock + milling pass',
     '3-axis stock milling for Acrylic, Plywood, or 6061 Aluminum.',
     {
       category: 'CNC Milling',

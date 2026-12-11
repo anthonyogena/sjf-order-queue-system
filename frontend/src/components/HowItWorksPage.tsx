@@ -11,7 +11,22 @@ interface HowItWorksPageProps {
   onBackToKiosk: () => void
 }
 
-const CATEGORY_CARDS = [
+interface CategoryGuideCard {
+  name: string
+  accent: string
+  badgeBg: string
+  badgeBorder: string
+  badgeInk: string
+  extensions: string
+  turnaroundSummary: string
+  rates: ReadonlyArray<{
+    label: string
+    value: string
+    accentValue?: boolean
+  }>
+}
+
+const CATEGORY_CARDS: readonly CategoryGuideCard[] = [
   {
     name: 'Document Print',
     accent: 'var(--cat-doc-accent)',
@@ -20,8 +35,11 @@ const CATEGORY_CARDS = [
     badgeInk: 'var(--cat-doc-ink)',
     extensions: '.pdf, .docx',
     turnaroundSummary:
-      'About 1 minute per 10 single-sided pages, or per 16 pages double-sided (minimum 1 minute).',
-    priceRule: '₱3 per page B&W · ₱10 per page Colored',
+      'About 1 min per 10 single-sided pages, or 16 double-sided pages (minimum 1 min).',
+    rates: [
+      { label: 'Black & White', value: '₱3 / page' },
+      { label: 'Colored', value: '₱10 / page' },
+    ],
   },
   {
     name: 'Photo Batch',
@@ -31,9 +49,11 @@ const CATEGORY_CARDS = [
     badgeInk: 'var(--cat-photo-ink)',
     extensions: '.png, .jpg, .jpeg',
     turnaroundSummary:
-      'Around 1 minute for standard photo and ID packages; slightly longer for full A4 prints.',
-    priceRule:
-      '1×1 ID (8 pcs) ₱20 · 2×2 ID (4 pcs) ₱25 · Passport (4 pcs) ₱30 · 4×6 ₱15 · 5×7 ₱25 · A4 ₱45',
+      'Around 1 min for standard ID & photo sheets; slightly longer for full A4 prints.',
+    rates: [
+      { label: '1×1 (8) · 2×2 (4) · Passport (4)', value: '₱20 / ₱25 / ₱30' },
+      { label: '4×6 · 5×7 · Full A4', value: '₱15 / ₱25 / ₱45' },
+    ],
   },
   {
     name: '3D Print',
@@ -43,8 +63,11 @@ const CATEGORY_CARDS = [
     badgeInk: 'var(--cat-3d-ink)',
     extensions: '.stl, .3mf, .obj',
     turnaroundSummary:
-      'Based on filament weight and layer quality (Draft runs faster, Fine takes extra detail passes; minimum 5 minutes).',
-    priceRule: '₱50 setup fee + ₱8/g PLA · ₱10/g PETG · ₱12/g ABS',
+      'Based on filament weight and layer quality (minimum 5 min; Draft runs faster).',
+    rates: [
+      { label: 'Machine Setup Fee', value: '₱50' },
+      { label: 'PLA · PETG · ABS', value: '₱8 / ₱10 / ₱12 per g' },
+    ],
   },
   {
     name: 'CNC Milling',
@@ -54,11 +77,31 @@ const CATEGORY_CARDS = [
     badgeInk: 'var(--cat-cnc-ink)',
     extensions: '.gcode, .dxf, .step',
     turnaroundSummary:
-      '25–50 minutes for Acrylic or Plywood; 45–90 minutes for 6061 Aluminum depending on 2D vs. 3D relief passes.',
-    priceRule:
-      '₱120 Acrylic · ₱150 Plywood · ₱280 Aluminum (1.5× for 3D relief milling)',
+      '25–50 min for Acrylic or Plywood; 45–90 min for 6061 Aluminum (2D vs. 3D relief).',
+    rates: [
+      { label: 'Acrylic · Plywood', value: '₱120 / ₱150' },
+      { label: '6061 Aluminum (1.5× 3D)', value: '₱280 base' },
+    ],
   },
-] as const
+  {
+    name: 'Custom Spec',
+    accent: 'var(--brand-amber)',
+    badgeBg: '#FEF3C7',
+    badgeBorder: '#FCD34D',
+    badgeInk: '#78350F',
+    extensions: '.svg, .zip, .step',
+    turnaroundSummary:
+      'Estimated by lab staff after reviewing your uploaded files and dimensions.',
+    rates: [
+      {
+        label: 'Hardbound / Multi-Part CAD',
+        value: 'Custom Quote',
+        accentValue: true,
+      },
+      { label: 'Quote Turnaround', value: 'Before start' },
+    ],
+  },
+]
 
 const WORKFLOW_STEPS = [
   {
@@ -161,11 +204,11 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
         >
           SUPPORTED FILES, MACHINE TIMES &amp; PRICING
         </h2>
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {CATEGORY_CARDS.map((card) => (
             <article
               key={card.name}
-              className="flex flex-col gap-2.5 rounded-lg border border-[var(--border-hairline)] border-l-4 bg-[var(--bg-panel)] p-4"
+              className="flex h-full flex-col gap-3 rounded-lg border border-[var(--border-hairline)] border-l-4 bg-[var(--bg-panel)] p-4"
               style={{ borderLeftColor: card.accent }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -184,23 +227,38 @@ export function HowItWorksPage({ onBackToKiosk }: HowItWorksPageProps) {
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-xs">
-                <div>
-                  <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                    Typical Machine Time
-                  </span>
-                  <p className="mt-0.5 leading-relaxed text-[var(--ink-primary)]">
-                    {card.turnaroundSummary}
-                  </p>
-                </div>
-                <div className="border-t border-[var(--border-hairline)] pt-1.5">
-                  <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                    Rates (₱)
-                  </span>
-                  <p className="mt-0.5 text-xs font-semibold leading-relaxed text-[var(--ink-primary)]">
-                    {card.priceRule}
-                  </p>
-                </div>
+              <div className="min-h-[4.5rem] text-xs">
+                <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+                  Typical Machine Time
+                </span>
+                <p className="mt-1 leading-relaxed text-[var(--ink-primary)]">
+                  {card.turnaroundSummary}
+                </p>
+              </div>
+
+              <div className="mt-auto border-t border-[var(--border-hairline)] pt-2.5">
+                <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+                  Rates (₱)
+                </span>
+                <dl className="mt-1.5 space-y-1.5">
+                  {card.rates.map((rate) => (
+                    <div
+                      key={rate.label}
+                      className="flex items-baseline justify-between gap-2 text-xs"
+                    >
+                      <dt className="text-[var(--ink-muted)]">{rate.label}</dt>
+                      <dd
+                        className={`shrink-0 font-mono font-semibold tabular-nums ${
+                          rate.accentValue
+                            ? 'text-[var(--brand-amber)]'
+                            : 'text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {rate.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             </article>
           ))}

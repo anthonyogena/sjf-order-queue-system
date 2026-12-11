@@ -266,7 +266,11 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     const readySection = screen
       .getByRole('heading', { name: /Ready for Pickup/i })
       .closest('section')!
-    expect(within(readySection).getByText('Due: ₱150.00')).toBeInTheDocument()
+    expect(
+      within(readySection).getAllByText('₱150.00').length,
+    ).toBeGreaterThanOrEqual(1)
+    expect(within(readySection).getByText('#9')).toBeInTheDocument()
+    expect(within(readySection).getByText('thesis.pdf')).toBeInTheDocument()
     expect(within(readySection).getByText('Submitted (AT)')).toBeInTheDocument()
     expect(within(readySection).getByText('Est. Time (BT)')).toBeInTheDocument()
     expect(within(readySection).getByText('Wait (WT)')).toBeInTheDocument()
@@ -641,8 +645,12 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       within(readySection).getByText('2 of 3 items ready · 1 still running'),
     ).toBeInTheDocument()
     expect(within(readySection).getByText('₱205.00')).toBeInTheDocument()
-    expect(within(readySection).getByText('Ticket #41')).toBeInTheDocument()
-    expect(within(readySection).getByText('Ticket #42')).toBeInTheDocument()
+    expect(within(readySection).getByText('#41')).toBeInTheDocument()
+    expect(within(readySection).getByText('#42')).toBeInTheDocument()
+    expect(within(readySection).getByText('cover.pdf')).toBeInTheDocument()
+    expect(within(readySection).getByText('id_photo.png')).toBeInTheDocument()
+    expect(within(readySection).getByText('₱120.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('₱85.00')).toBeInTheDocument()
 
     const confirmAllBtn = within(readySection).getByRole('button', {
       name: /Confirm All Picked Up \(2\)/i,

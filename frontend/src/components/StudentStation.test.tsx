@@ -136,8 +136,18 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     expect(screen.queryByText(/240 min cap/i)).toBeNull()
 
     // Ready for Pickup displays PHP price and excludes PICKED_UP orders
-    expect(await screen.findByText('₱150.00')).toBeInTheDocument()
+    expect((await screen.findAllByText('₱150.00')).length).toBeGreaterThanOrEqual(
+      1,
+    )
     expect(screen.queryByText('Hidden Picked Up')).toBeNull()
+
+    // Order Desk cards use unified STARTS AT / ESTIMATE pricing labels and 1-line rates
+    expect(screen.getAllByText('STARTS AT')).toHaveLength(5)
+    expect(screen.getByText('ESTIMATE')).toBeInTheDocument()
+    expect(screen.getByText('Custom Quote')).toBeInTheDocument()
+    expect(
+      screen.getByText('₱3/page B&W · ₱10/page Colored'),
+    ).toBeInTheDocument()
 
     // Configure via preset card
     await user.click(
@@ -582,7 +592,14 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
       within(readyCol).getByText('2 of 3 items ready · 1 still running'),
     ).toBeInTheDocument()
     expect(within(readyCol).getByText('₱230.00')).toBeInTheDocument()
-    expect(within(readyCol).getByText(/Ticket #41/i)).toBeInTheDocument()
-    expect(within(readyCol).getByText(/Ticket #42/i)).toBeInTheDocument()
+    expect(within(readyCol).getByText('#41')).toBeInTheDocument()
+    expect(within(readyCol).getByText('#42')).toBeInTheDocument()
+    expect(within(readyCol).getByText('notes.pdf')).toBeInTheDocument()
+    expect(within(readyCol).getByText('portrait.png')).toBeInTheDocument()
+    expect(
+      within(readyCol).queryByText('notes.pdf (Document Print)'),
+    ).toBeNull()
+    expect(within(readyCol).getByText('₱110.00')).toBeInTheDocument()
+    expect(within(readyCol).getByText('₱120.00')).toBeInTheDocument()
   })
 })
