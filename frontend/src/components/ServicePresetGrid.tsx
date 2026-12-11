@@ -175,7 +175,7 @@ export function ServicePresetGrid({
           role="tabpanel"
           aria-labelledby={activeTabId}
           tabIndex={0}
-          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
+          className="grid auto-rows-fr grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
         >
           {visiblePresets.map((preset) => {
             const theme = CATEGORY_THEME[preset.category]
@@ -248,8 +248,8 @@ export function ServicePresetGrid({
               </h3>
 
               <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-                Hardbound theses, multi-part CAD assemblies, custom dimensions,
-                or special finishing with reference uploads (.svg, .zip, .step).
+                Hardbound theses, multi-part CAD assemblies, or custom specs
+                with file uploads (.svg, .zip, .step).
               </p>
             </div>
 
