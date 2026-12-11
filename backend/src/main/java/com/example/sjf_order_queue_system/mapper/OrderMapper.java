@@ -55,6 +55,8 @@ public class OrderMapper {
                 hasFile,
                 order.getPickedUpAt(),
                 order.getPickedUpBy(),
+                order.getFailedPickupAt(),
+                order.getFailedPickupBy(),
                 waitingSeconds,
                 roundedScore
         );

@@ -5,5 +5,6 @@ public enum OrderStatus {
     IN_PROGRESS,
     COMPLETED,
     PICKED_UP,
+    FAILED_PICKUP,
     CANCELLED
 }

@@ -179,6 +179,29 @@ export function pickupOrder(id: number): Promise<Order> {
   })
 }
 
+export function failedPickupOrder(id: number): Promise<Order> {
+  return request<Order>(`/orders/${id}/failed-pickup`, {
+    method: 'PATCH',
+    requireAuth: true,
+  })
+}
+
+export interface UpdateOrderQuotePayload {
+  quotedPricePhp: number
+  burstTimeMinutes?: number
+}
+
+export function updateOrderQuote(
+  id: number,
+  payload: UpdateOrderQuotePayload,
+): Promise<Order> {
+  return request<Order>(`/orders/${id}/quote`, {
+    method: 'PATCH',
+    requireAuth: true,
+    body: JSON.stringify(payload),
+  })
+}
+
 export function getArchivedOrders(): Promise<Order[]> {
   return request<Order[]>('/orders/archive')
 }

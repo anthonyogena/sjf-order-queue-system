@@ -9,7 +9,7 @@ import {
 import { useCallback, useState } from 'react'
 import { orderKeys, useQueueMetrics } from '../hooks/useOrders'
 import type { QueueMetrics } from '../types/order'
-import { formatMmSs, formatPhp } from '../utils/formatters'
+import { formatDuration, formatPhp } from '../utils/formatters'
 import { PrintForgeBrand } from './PrintForgeBrand'
 import { ServiceStatusBadge } from './ServiceStatusBadge'
 import { SjfGanttBar } from './SjfGanttBar'
@@ -52,7 +52,7 @@ const KPI_ITEMS: ReadonlyArray<{
     borderColor: 'var(--accent-primary)',
     dotColor: 'var(--accent-primary)',
     formatValue: (m) =>
-      formatMmSs(
+      formatDuration(
         Math.round(m.averageWaitingTimeSeconds ?? m.averageWaitMinutes * 60),
       ),
   },
@@ -61,7 +61,7 @@ const KPI_ITEMS: ReadonlyArray<{
     borderColor: 'var(--accent-copper)',
     dotColor: 'var(--accent-copper)',
     formatValue: (m) =>
-      formatMmSs(
+      formatDuration(
         Math.round(
           m.averageTurnaroundTimeSeconds ?? m.averageTurnaroundMinutes * 60,
         ),

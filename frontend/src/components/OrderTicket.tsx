@@ -2,9 +2,10 @@ import { Ban, Check, Download, Loader2, Paperclip, Play } from 'lucide-react'
 import { memo } from 'react'
 import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import type { Order } from '../types/order'
-import { formatMmSs, formatPhp, formatTimestamp } from '../utils/formatters'
+import { formatDuration, formatTimestamp } from '../utils/formatters'
 import { fromApiCategory } from '../utils/pricing'
 import { CategoryBadge } from './CategoryBadge'
+import { QuotePriceControl } from './QuoteEditor'
 
 export type OrderTicketPendingAction = 'start' | 'complete' | 'cancel'
 
@@ -47,7 +48,7 @@ export const OrderTicket = memo(function OrderTicket({
   const categories = mappedCategory
     ? [mappedCategory]
     : extractOrderCategories(order.orderItems)
-  const burstTime = formatMmSs(order.estimatedPrepTime * 60)
+  const burstTime = formatDuration(order.estimatedPrepTime * 60)
   const singleCategory = categories.length === 1 ? categories[0] : null
   const leftAccent =
     !isNextInQueue && singleCategory
@@ -95,11 +96,7 @@ export const OrderTicket = memo(function OrderTicket({
             <CategoryBadge key={cat} category={cat} />
           ))}
         </div>
-        {typeof order.price === 'number' ? (
-          <span className="font-mono text-xs font-bold tabular-nums text-[var(--brand-amber)]">
-            {formatPhp(order.price)}
-          </span>
-        ) : null}
+        <QuotePriceControl order={order} />
       </div>
 
       <ul
@@ -148,7 +145,7 @@ export const OrderTicket = memo(function OrderTicket({
             Wait (WT)
           </dt>
           <dd className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-primary)]">
-            {formatMmSs(order.waitingSeconds)}
+            {formatDuration(order.waitingSeconds)}
           </dd>
         </div>
         {order.status === 'IN_PROGRESS' ? (

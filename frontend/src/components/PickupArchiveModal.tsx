@@ -4,7 +4,7 @@ import { extractOrderCategories } from '../data/labPresets'
 import { useArchivedOrders } from '../hooks/useOrders'
 import {
   computeTurnaroundSeconds,
-  formatMmSs,
+  formatDuration,
   formatPhp,
   formatTimestamp,
 } from '../utils/formatters'
@@ -15,7 +15,7 @@ interface PickupArchiveModalProps {
   onClose: () => void
 }
 
-type ArchiveFilter = 'ALL' | 'PICKED_UP' | 'CANCELLED'
+type ArchiveFilter = 'ALL' | 'PICKED_UP' | 'FAILED_PICKUP' | 'CANCELLED'
 
 export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
   const headingId = useId()
@@ -54,6 +54,8 @@ export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
         order.originalFileName ?? '',
         order.orderItems.join(' '),
         order.pickedUpBy ?? '',
+        order.failedPickupBy ?? '',
+        order.completedBy ?? '',
       ]
         .join(' ')
         .toLowerCase()
@@ -128,6 +130,7 @@ export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
               [
                 { value: 'ALL', label: 'All' },
                 { value: 'PICKED_UP', label: 'Picked Up' },
+                { value: 'FAILED_PICKUP', label: 'Failed Pickup' },
                 { value: 'CANCELLED', label: 'Cancelled' },
               ] as const
             ).map((tab) => {
@@ -187,12 +190,20 @@ export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
                       order.completedAt,
                     )
                     const isPickedUp = order.status === 'PICKED_UP'
+                    const isFailedPickup = order.status === 'FAILED_PICKUP'
                     const staffActor = isPickedUp
                       ? (order.pickedUpBy ?? '—')
-                      : (order.cancelledBy ?? '—')
+                      : isFailedPickup
+                        ? (order.failedPickupBy ?? order.completedBy ?? '—')
+                        : (order.cancelledBy ?? '—')
                     const eventTime = isPickedUp
                       ? formatTimestamp(order.pickedUpAt)
-                      : formatTimestamp(order.createdAt)
+                      : isFailedPickup
+                        ? formatTimestamp(order.failedPickupAt)
+                        : formatTimestamp(order.createdAt)
+                    const statusPillClass = isPickedUp
+                      ? 'border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] text-[var(--status-completed-ink)]'
+                      : 'border-[var(--status-cancel-border)] bg-[var(--status-cancel-bg)] text-[var(--status-cancel-ink)]'
 
                     return (
                       <tr
@@ -207,11 +218,7 @@ export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
                         </td>
                         <td className="px-3 py-2.5">
                           <span
-                            className={`inline-flex rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                              isPickedUp
-                                ? 'border-[var(--status-completed-border)] bg-[var(--status-completed-bg)] text-[var(--status-completed-ink)]'
-                                : 'border-[var(--status-cancel-border)] bg-[var(--status-cancel-bg)] text-[var(--status-cancel-ink)]'
-                            }`}
+                            className={`inline-flex rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${statusPillClass}`}
                           >
                             {order.status}
                           </span>
@@ -236,22 +243,37 @@ export function PickupArchiveModal({ onClose }: PickupArchiveModalProps) {
                             ) : null}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 font-mono font-semibold tabular-nums text-[var(--brand-amber)]">
-                          {typeof order.price === 'number'
-                            ? formatPhp(order.price)
-                            : '—'}
+                        <td className="px-3 py-2.5 font-mono tabular-nums">
+                          <span
+                            className={
+                              isFailedPickup
+                                ? 'font-medium text-[var(--ink-muted)] line-through'
+                                : 'font-semibold text-[var(--brand-amber)]'
+                            }
+                          >
+                            {typeof order.price === 'number'
+                              ? formatPhp(order.price)
+                              : '—'}
+                          </span>
+                          {isFailedPickup ? (
+                            <span className="mt-0.5 block text-[10px] font-semibold tracking-wide text-[var(--status-cancel-ink)] uppercase">
+                              Uncollected
+                            </span>
+                          ) : null}
                         </td>
                         <td className="px-3 py-2.5 font-mono text-[11px] tabular-nums text-[var(--ink-primary)]">
                           <div className="whitespace-nowrap">
                             AT: {formatTimestamp(order.createdAt)}
                           </div>
                           <div className="whitespace-nowrap">
-                            BT: {formatMmSs(order.estimatedPrepTime * 60)} · WT:{' '}
-                            {formatMmSs(order.waitingSeconds)}
+                            BT: {formatDuration(order.estimatedPrepTime * 60)} ·
+                            WT: {formatDuration(order.waitingSeconds)}
                           </div>
                           <div className="whitespace-nowrap">
                             TAT:{' '}
-                            {tatSeconds !== null ? formatMmSs(tatSeconds) : '—'}
+                            {tatSeconds !== null
+                              ? formatDuration(tatSeconds)
+                              : '—'}
                           </div>
                         </td>
                         <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--ink-muted)]">

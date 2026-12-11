@@ -4,7 +4,7 @@ import { getApiErrorMessage } from '../api/orders'
 import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import { useOrdersByStatus, usePendingQueue } from '../hooks/useOrders'
 import type { Order } from '../types/order'
-import { formatMmSs, formatPhp, formatTimestamp } from '../utils/formatters'
+import { formatDuration, formatPhp, formatTimestamp } from '../utils/formatters'
 import { fromApiCategory } from '../utils/pricing'
 import type { SubmittedTicketRecord } from '../utils/storage'
 import { CategoryBadge } from './CategoryBadge'
@@ -102,7 +102,7 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
         <div>
           <dt className="text-[11px] text-[var(--ink-muted)]">Est. Duration</dt>
           <dd className="font-mono font-medium tabular-nums text-[var(--ink-primary)]">
-            {formatMmSs(order.estimatedPrepTime * 60)}
+            {formatDuration(order.estimatedPrepTime * 60)}
           </dd>
         </div>
         {showCompletedAt ? (
@@ -118,7 +118,7 @@ const TrackerTicketCard = memo(function TrackerTicketCard({
               Elapsed Wait
             </dt>
             <dd className="font-mono font-medium tabular-nums text-[var(--ink-primary)]">
-              {formatMmSs(order.waitingSeconds)}
+              {formatDuration(order.waitingSeconds)}
             </dd>
           </div>
         )}
