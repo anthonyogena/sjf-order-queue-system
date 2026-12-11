@@ -7,6 +7,7 @@ import {
   orderKeys,
   useFailedPickupOrder,
   useOrdersByStatus,
+  usePendingQueue,
   usePickupOrder,
 } from '../hooks/useOrders'
 import type { Order } from '../types/order'
@@ -15,6 +16,14 @@ import {
   formatDuration,
   formatTimestamp,
 } from '../utils/formatters'
+import {
+  formatPickupGroupCountLabel,
+  formatPickupGroupTotalDue,
+  groupPickupOrders,
+  isUnquotedOrder,
+  stripTrailingCategorySuffix,
+  type PickupOrderGroup,
+} from '../utils/groupPickupOrders'
 import { fromApiCategory } from '../utils/pricing'
 import { CategoryBadge } from './CategoryBadge'
 import { ErrorBanner } from './ErrorBanner'
@@ -32,7 +41,7 @@ const COMPLETED_SKELETON = (
         className="motion-safe:animate-pulse rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="h-3.5 w-16 rounded bg-[var(--bg-track)]" />
+          <div className="h-3.5 w-24 rounded bg-[var(--bg-track)]" />
           <div className="h-3.5 w-16 rounded bg-[var(--bg-track)]" />
         </div>
         <div className="mt-2 h-3 w-4/5 rounded bg-[var(--bg-track)]" />
@@ -42,16 +51,9 @@ const COMPLETED_SKELETON = (
   </div>
 )
 
-function parseTimestamp(iso: string | null): number {
-  if (!iso) {
-    return Number.NEGATIVE_INFINITY
-  }
-  const ms = Date.parse(iso)
-  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms
-}
-
-const CompletedOrderRow = memo(function CompletedOrderRow({
+const CompletedOrderItemRow = memo(function CompletedOrderItemRow({
   order,
+  isMultiItem,
   isPickingUp,
   isFailingPickup,
   isConfirmingFailedPickup,
@@ -61,6 +63,7 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
   onDismissFailedPickup,
 }: {
   order: Order
+  isMultiItem: boolean
   isPickingUp: boolean
   isFailingPickup: boolean
   isConfirmingFailedPickup: boolean
@@ -74,6 +77,7 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
     ? [mappedCategory]
     : extractOrderCategories(order.orderItems)
   const singleCategory = categories.length === 1 ? categories[0] : null
+  const primaryCategory = categories[0] ?? null
   const leftAccent = singleCategory
     ? CATEGORY_THEME[singleCategory].leftAccentClass
     : ''
@@ -81,54 +85,63 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
     order.createdAt,
     order.completedAt,
   )
+  const cleanTitle = stripTrailingCategorySuffix(
+    order.orderItems[0] || order.originalFileName || 'PrintForge Job',
+  )
+  const remainingItems = order.orderItems.slice(1)
 
   return (
-    <article
-      className={`min-w-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3 ${leftAccent}`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <h3 className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]">
-            Ticket #{order.id}
-          </h3>
-          {order.batchCode ? (
-            <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
-              {order.batchCode}
+    <li className={`min-w-0 p-2.5 ${leftAccent}`}>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-700">
+            #{order.id}
+          </span>
+          {primaryCategory ? (
+            <span className="shrink-0">
+              <CategoryBadge category={primaryCategory} />
             </span>
           ) : null}
+          <span
+            className="truncate text-xs font-medium text-slate-800"
+            title={cleanTitle}
+          >
+            {cleanTitle}
+          </span>
         </div>
-        <span className="min-w-0 max-w-full truncate text-xs font-medium text-[var(--ink-muted)]">
-          {order.customerName}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isUnquotedOrder(order) ? (
+            <span className="font-mono text-xs font-semibold text-amber-700">
+              TBD
+            </span>
+          ) : null}
+          <QuotePriceControl
+            order={order}
+            className="font-mono text-xs font-semibold text-slate-700"
+          />
+        </div>
       </div>
 
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex flex-wrap gap-1">
-          {categories.map((cat) => (
-            <CategoryBadge key={cat} category={cat} />
+      {remainingItems.length > 0 ? (
+        <ul
+          role="list"
+          className="mt-1 m-0 list-none space-y-0.5 p-0 text-xs font-medium leading-relaxed text-slate-700"
+        >
+          {remainingItems.map((item, idx) => (
+            <li key={`${order.id}-item-${idx + 1}`} className="wrap-anywhere">
+              {stripTrailingCategorySuffix(item)}
+            </li>
           ))}
-        </div>
-        <QuotePriceControl order={order} prefix="Due: " />
-      </div>
-
-      <ul
-        role="list"
-        className="mt-1.5 m-0 list-none space-y-0.5 p-0 text-xs font-medium leading-relaxed text-[var(--ink-primary)]"
-      >
-        {order.orderItems.map((item, idx) => (
-          <li key={`${order.id}-item-${idx}`} className="wrap-anywhere">
-            {item}
-          </li>
-        ))}
-      </ul>
+        </ul>
+      ) : null}
 
       {order.specsSummary ? (
-        <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)] wrap-anywhere">
+        <p className="mt-1.5 text-[11px] leading-snug text-[var(--ink-muted)] wrap-anywhere">
           {order.specsSummary}
         </p>
       ) : null}
 
-      <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[var(--border-hairline)] pt-2 text-xs">
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div className="min-w-0">
           <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
             Submitted (AT)
@@ -165,7 +178,7 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
         </div>
       </dl>
 
-      <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
+      <div className="mt-2 border-t border-[var(--border-hairline)] pt-2">
         {isConfirmingFailedPickup ? (
           <div
             role="alert"
@@ -213,7 +226,11 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
               disabled={isPickingUp || isFailingPickup}
               onClick={() => onConfirmPickup(order.id)}
               aria-label={`Confirm Picked Up for ticket #${order.id}`}
-              className="touch-target inline-flex flex-1 basis-32 items-center justify-center gap-1.5 rounded bg-[var(--status-completed-ink)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              className={
+                isMultiItem
+                  ? 'touch-target inline-flex flex-1 basis-28 items-center justify-center gap-1.5 rounded border border-[var(--status-completed-border)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] font-semibold text-[var(--status-completed-ink)] transition-colors hover:bg-[var(--status-completed-header)] disabled:cursor-not-allowed disabled:opacity-60'
+                  : 'touch-target inline-flex flex-1 basis-32 items-center justify-center gap-1.5 rounded bg-[var(--status-completed-ink)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60'
+              }
             >
               {isPickingUp ? (
                 <>
@@ -228,7 +245,9 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
               ) : (
                 <>
                   <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  <span>Confirm Picked Up</span>
+                  <span>
+                    {isMultiItem ? 'Picked Up' : 'Confirm Picked Up'}
+                  </span>
                 </>
               )}
             </button>
@@ -238,7 +257,11 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
               disabled={isPickingUp || isFailingPickup}
               onClick={() => onRequestFailedPickup(order.id)}
               aria-label={`Failed Pickup for ticket #${order.id}`}
-              className="touch-target inline-flex flex-1 basis-32 items-center justify-center gap-1.5 rounded border border-[var(--status-cancel-border)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--status-cancel-ink)] transition-colors hover:bg-[var(--status-cancel-bg)] disabled:cursor-not-allowed disabled:opacity-60"
+              className={
+                isMultiItem
+                  ? 'touch-target inline-flex flex-1 basis-28 items-center justify-center gap-1.5 rounded border border-[var(--status-cancel-border)] bg-[var(--bg-panel)] px-2.5 py-1 text-[11px] font-semibold text-[var(--status-cancel-ink)] transition-colors hover:bg-[var(--status-cancel-bg)] disabled:cursor-not-allowed disabled:opacity-60'
+                  : 'touch-target inline-flex flex-1 basis-32 items-center justify-center gap-1.5 rounded border border-[var(--status-cancel-border)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--status-cancel-ink)] transition-colors hover:bg-[var(--status-cancel-bg)] disabled:cursor-not-allowed disabled:opacity-60'
+              }
             >
               {isFailingPickup ? (
                 <>
@@ -260,6 +283,121 @@ const CompletedOrderRow = memo(function CompletedOrderRow({
           </div>
         )}
       </div>
+    </li>
+  )
+})
+
+const PickupGroupCard = memo(function PickupGroupCard({
+  group,
+  pendingActions,
+  pickingUpGroupKey,
+  confirmingFailedPickupId,
+  onConfirmPickup,
+  onConfirmAllPickedUp,
+  onRequestFailedPickup,
+  onConfirmFailedPickup,
+  onDismissFailedPickup,
+}: {
+  group: PickupOrderGroup
+  pendingActions: Record<number, 'pickup' | 'failedPickup'>
+  pickingUpGroupKey: string | null
+  confirmingFailedPickupId: number | null
+  onConfirmPickup: (orderId: number) => void
+  onConfirmAllPickedUp: (group: PickupOrderGroup) => void
+  onRequestFailedPickup: (orderId: number) => void
+  onConfirmFailedPickup: (orderId: number) => void
+  onDismissFailedPickup: () => void
+}) {
+  const isMultiItem = group.orders.length >= 2
+  const isGroupBusy =
+    pickingUpGroupKey === group.key ||
+    group.orders.some((order) => Boolean(pendingActions[order.id]))
+  const countLabel = formatPickupGroupCountLabel(group)
+
+  return (
+    <article className="min-w-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h3 className="truncate text-sm font-semibold text-[var(--ink-primary)]">
+              {group.customerName}
+            </h3>
+            {group.batchCode ? (
+              <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-well)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-muted)]">
+                {group.batchCode}
+              </span>
+            ) : null}
+          </div>
+          <div>
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                group.remainingInBatch > 0
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              }`}
+            >
+              {countLabel}
+            </span>
+          </div>
+        </div>
+
+        <div className="shrink-0 text-right">
+          <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
+            Total Due
+          </div>
+          <div className="font-mono text-sm font-bold tabular-nums text-[var(--brand-amber)]">
+            {formatPickupGroupTotalDue(group)}
+          </div>
+        </div>
+      </div>
+
+      <ul
+        role="list"
+        className="mt-2.5 m-0 list-none divide-y divide-slate-100 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-0"
+      >
+        {group.orders.map((order) => (
+          <CompletedOrderItemRow
+            key={order.id}
+            order={order}
+            isMultiItem={isMultiItem}
+            isPickingUp={pendingActions[order.id] === 'pickup'}
+            isFailingPickup={pendingActions[order.id] === 'failedPickup'}
+            isConfirmingFailedPickup={confirmingFailedPickupId === order.id}
+            onConfirmPickup={onConfirmPickup}
+            onRequestFailedPickup={onRequestFailedPickup}
+            onConfirmFailedPickup={onConfirmFailedPickup}
+            onDismissFailedPickup={onDismissFailedPickup}
+          />
+        ))}
+      </ul>
+
+      {isMultiItem ? (
+        <div className="mt-2.5">
+          <button
+            type="button"
+            disabled={isGroupBusy}
+            onClick={() => onConfirmAllPickedUp(group)}
+            className="touch-target inline-flex w-full items-center justify-center gap-1.5 rounded bg-[var(--status-completed-ink)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {pickingUpGroupKey === group.key ? (
+              <>
+                <span
+                  className="inline-flex motion-safe:animate-spin"
+                  aria-hidden="true"
+                >
+                  <Loader2 className="size-3.5" />
+                </span>
+                <span>Confirming {group.orders.length} Items...</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                <span>Confirm All Picked Up ({group.orders.length})</span>
+              </>
+            )}
+          </button>
+        </div>
+      ) : null}
     </article>
   )
 })
@@ -288,12 +426,18 @@ export function CompletedLane({
     isPending,
     isError: isQueryError,
   } = useOrdersByStatus('COMPLETED')
+  const { data: pendingOrders = [] } = usePendingQueue()
+  const { data: inProgressOrders = [] } = useOrdersByStatus('IN_PROGRESS')
 
-  const { mutate: pickupMutate } = usePickupOrder()
+  const { mutate: pickupMutate, mutateAsync: pickupMutateAsync } =
+    usePickupOrder()
   const { mutate: failedPickupMutate } = useFailedPickupOrder()
   const [pendingActions, setPendingActions] = useState<
     Record<number, 'pickup' | 'failedPickup'>
   >({})
+  const [pickingUpGroupKey, setPickingUpGroupKey] = useState<string | null>(
+    null,
+  )
   const pendingIdsRef = useRef(new Set<number>())
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [confirmingFailedPickupId, setConfirmingFailedPickupId] = useState<
@@ -334,6 +478,59 @@ export function CompletedLane({
     [clearPendingAction, pickupMutate],
   )
 
+  const handleConfirmAllPickedUp = useCallback(
+    async (group: PickupOrderGroup) => {
+      const targetIds = group.orders
+        .map((order) => order.id)
+        .filter((id) => !pendingIdsRef.current.has(id))
+      if (targetIds.length === 0) {
+        return
+      }
+
+      for (const id of targetIds) {
+        pendingIdsRef.current.add(id)
+      }
+      setMutationError(null)
+      setConfirmingFailedPickupId((prev) =>
+        prev !== null && targetIds.includes(prev) ? null : prev,
+      )
+      setPickingUpGroupKey(group.key)
+      setPendingActions((prev) => {
+        const next = { ...prev }
+        for (const id of targetIds) {
+          next[id] = 'pickup'
+        }
+        return next
+      })
+
+      try {
+        const results = await Promise.allSettled(
+          targetIds.map((id) => pickupMutateAsync(id)),
+        )
+        const rejected = results.find(
+          (result): result is PromiseRejectedResult =>
+            result.status === 'rejected',
+        )
+        if (rejected) {
+          setMutationError(getApiErrorMessage(rejected.reason))
+        }
+      } finally {
+        for (const id of targetIds) {
+          pendingIdsRef.current.delete(id)
+        }
+        setPendingActions((prev) => {
+          const next = { ...prev }
+          for (const id of targetIds) {
+            delete next[id]
+          }
+          return next
+        })
+        setPickingUpGroupKey(null)
+      }
+    },
+    [pickupMutateAsync],
+  )
+
   const handleRequestFailedPickup = useCallback((orderId: number) => {
     setMutationError(null)
     setConfirmingFailedPickupId(orderId)
@@ -365,25 +562,21 @@ export function CompletedLane({
     [clearPendingAction, failedPickupMutate],
   )
 
-  const sortedOrders = useMemo(() => {
+  const completedOnly = useMemo(() => {
     if (!orders || orders.length === 0) {
       return []
     }
-    return [...orders]
-      .filter((o) => o.status === 'COMPLETED')
-      .sort((a, b) => {
-        const aTime = parseTimestamp(a.completedAt)
-        const bTime = parseTimestamp(b.completedAt)
-        if (aTime !== bTime) {
-          return bTime - aTime
-        }
-        return b.id - a.id
-      })
+    return orders.filter((o) => o.status === 'COMPLETED')
   }, [orders])
 
-  const visibleOrders = showAll
-    ? sortedOrders
-    : sortedOrders.slice(0, DEFAULT_COMPLETED_LIMIT)
+  const pickupGroups = useMemo(
+    () => groupPickupOrders(completedOnly, [...pendingOrders, ...inProgressOrders]),
+    [completedOnly, inProgressOrders, pendingOrders],
+  )
+
+  const visibleGroups = showAll
+    ? pickupGroups
+    : pickupGroups.slice(0, DEFAULT_COMPLETED_LIMIT)
 
   return (
     <div className="flex flex-1 flex-col gap-3">
@@ -396,24 +589,23 @@ export function CompletedLane({
 
       {isPending ? (
         COMPLETED_SKELETON
-      ) : visibleOrders.length > 0 ? (
+      ) : visibleGroups.length > 0 ? (
         <>
           <ol
             role="list"
             className="m-0 max-h-[460px] list-none space-y-3 overflow-y-auto p-0 pr-1"
           >
-            {visibleOrders.map((order) => (
-              <li key={order.id}>
-                <CompletedOrderRow
-                  order={order}
-                  isPickingUp={pendingActions[order.id] === 'pickup'}
-                  isFailingPickup={
-                    pendingActions[order.id] === 'failedPickup'
-                  }
-                  isConfirmingFailedPickup={
-                    confirmingFailedPickupId === order.id
-                  }
+            {visibleGroups.map((group) => (
+              <li key={group.key}>
+                <PickupGroupCard
+                  group={group}
+                  pendingActions={pendingActions}
+                  pickingUpGroupKey={pickingUpGroupKey}
+                  confirmingFailedPickupId={confirmingFailedPickupId}
                   onConfirmPickup={handleConfirmPickup}
+                  onConfirmAllPickedUp={(targetGroup) => {
+                    void handleConfirmAllPickedUp(targetGroup)
+                  }}
                   onRequestFailedPickup={handleRequestFailedPickup}
                   onConfirmFailedPickup={handleConfirmFailedPickup}
                   onDismissFailedPickup={handleDismissFailedPickup}
@@ -422,7 +614,7 @@ export function CompletedLane({
             ))}
           </ol>
 
-          {sortedOrders.length > DEFAULT_COMPLETED_LIMIT ? (
+          {pickupGroups.length > DEFAULT_COMPLETED_LIMIT ? (
             <button
               type="button"
               onClick={() => setShowAll((prev) => !prev)}
@@ -430,7 +622,7 @@ export function CompletedLane({
             >
               {showAll
                 ? `Show recent ${DEFAULT_COMPLETED_LIMIT}`
-                : `Show all (${sortedOrders.length})`}
+                : `Show all (${pickupGroups.length})`}
             </button>
           ) : null}
         </>
@@ -445,25 +637,24 @@ export function CompletedLane({
         </div>
       )}
 
-      {isExpanded && onCloseExpand && sortedOrders.length > 0 ? (
+      {isExpanded && onCloseExpand && completedOnly.length > 0 ? (
         <LaneExpandModal
           title="Ready for Pickup"
-          count={sortedOrders.length}
+          count={completedOnly.length}
           onClose={onCloseExpand}
         >
           <ol role="list" className="m-0 list-none space-y-3 p-0">
-            {sortedOrders.map((order) => (
-              <li key={`expanded-${order.id}`}>
-                <CompletedOrderRow
-                  order={order}
-                  isPickingUp={pendingActions[order.id] === 'pickup'}
-                  isFailingPickup={
-                    pendingActions[order.id] === 'failedPickup'
-                  }
-                  isConfirmingFailedPickup={
-                    confirmingFailedPickupId === order.id
-                  }
+            {pickupGroups.map((group) => (
+              <li key={`expanded-${group.key}`}>
+                <PickupGroupCard
+                  group={group}
+                  pendingActions={pendingActions}
+                  pickingUpGroupKey={pickingUpGroupKey}
+                  confirmingFailedPickupId={confirmingFailedPickupId}
                   onConfirmPickup={handleConfirmPickup}
+                  onConfirmAllPickedUp={(targetGroup) => {
+                    void handleConfirmAllPickedUp(targetGroup)
+                  }}
                   onRequestFailedPickup={handleRequestFailedPickup}
                   onConfirmFailedPickup={handleConfirmFailedPickup}
                   onDismissFailedPickup={handleDismissFailedPickup}

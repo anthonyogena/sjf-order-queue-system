@@ -266,7 +266,11 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     const readySection = screen
       .getByRole('heading', { name: /Ready for Pickup/i })
       .closest('section')!
-    expect(within(readySection).getByText('Due: ₱150.00')).toBeInTheDocument()
+    expect(
+      within(readySection).getAllByText('₱150.00').length,
+    ).toBeGreaterThanOrEqual(1)
+    expect(within(readySection).getByText('#9')).toBeInTheDocument()
+    expect(within(readySection).getByText('thesis.pdf')).toBeInTheDocument()
     expect(within(readySection).getByText('Submitted (AT)')).toBeInTheDocument()
     expect(within(readySection).getByText('Est. Time (BT)')).toBeInTheDocument()
     expect(within(readySection).getByText('Wait (WT)')).toBeInTheDocument()
@@ -523,6 +527,166 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       expect(cancelCall?.[1]?.method).toBe('PATCH')
       const headers = cancelCall?.[1]?.headers as Headers
       expect(headers.get('Authorization')).toBe('Bearer staff-bearer-token')
+    })
+  })
+
+  it('groups multi-item Ready for Pickup batches by customer, shows partial batch progress, and confirms all picked up', async () => {
+    const user = userEvent.setup()
+
+    const runningSibling = makeOrder({
+      id: 43,
+      customerName: 'Anton',
+      batchCode: 'BATCH-102',
+      orderItems: ['chassis.stl (3D Print)'],
+      category: 'THREE_D_PRINT',
+      estimatedPrepTime: 30,
+      status: 'IN_PROGRESS',
+    })
+    const readyFirst = makeOrder({
+      id: 41,
+      customerName: 'Anton',
+      batchCode: 'BATCH-102',
+      orderItems: ['cover.pdf (Document Print)'],
+      category: 'DOCUMENT_PRINT',
+      specsSummary: '12 pages · Colored · A4',
+      price: 120,
+      status: 'COMPLETED',
+      createdAt: '2026-12-05T09:00:00',
+      completedAt: '2026-12-05T09:05:00',
+    })
+    const readySecond = makeOrder({
+      id: 42,
+      customerName: 'Anton',
+      batchCode: 'BATCH-102',
+      orderItems: ['id_photo.png (Photo Batch)'],
+      category: 'PHOTO_BATCH',
+      specsSummary: '2x2 ID Package · Glossy',
+      price: 85,
+      status: 'COMPLETED',
+      createdAt: '2026-12-05T09:00:00',
+      completedAt: '2026-12-05T09:08:00',
+    })
+    const readyUnquoted = makeOrder({
+      id: 45,
+      customerName: 'Mia',
+      batchCode: 'BATCH-108',
+      orderItems: ['custom_jig.step (CNC Milling)'],
+      category: 'CNC_MILLING',
+      specsSummary: 'Custom Request · aluminum fixture',
+      price: 0,
+      status: 'COMPLETED',
+      createdAt: '2026-12-05T09:00:00',
+      completedAt: '2026-12-05T09:02:00',
+    })
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (url.endsWith('/orders/queue')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [],
+          } as Response
+        }
+        if (url.includes('status=IN_PROGRESS')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [runningSibling],
+          } as Response
+        }
+        if (url.includes('status=COMPLETED')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [readyFirst, readySecond, readyUnquoted],
+          } as Response
+        }
+        if (url.endsWith('/orders/41/pickup') && init?.method === 'PATCH') {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({ ...readyFirst, status: 'PICKED_UP' }),
+          } as Response
+        }
+        if (url.endsWith('/orders/42/pickup') && init?.method === 'PATCH') {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({ ...readySecond, status: 'PICKED_UP' }),
+          } as Response
+        }
+        if (url.endsWith('/orders/metrics')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              pendingCount: 0,
+              inProgressCount: 1,
+              completedCount: 2,
+              averageWaitMinutes: 1,
+              averageTurnaroundMinutes: 5,
+            }),
+          } as Response
+        }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [],
+        } as Response
+      })
+
+    renderDashboard()
+
+    const readySection = screen
+      .getByRole('heading', { name: /Ready for Pickup/i })
+      .closest('section')!
+
+    expect(await within(readySection).findByText('Anton')).toBeInTheDocument()
+    expect(within(readySection).getAllByText('BATCH-102')).toHaveLength(1)
+    expect(
+      within(readySection).getByText('2 of 3 items ready · 1 still running'),
+    ).toBeInTheDocument()
+    expect(within(readySection).getByText('₱205.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('#41')).toBeInTheDocument()
+    expect(within(readySection).getByText('#42')).toBeInTheDocument()
+    expect(within(readySection).getByText('cover.pdf')).toBeInTheDocument()
+    expect(within(readySection).getByText('id_photo.png')).toBeInTheDocument()
+    expect(within(readySection).getByText('₱120.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('₱85.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('Mia')).toBeInTheDocument()
+    expect(within(readySection).getAllByText('TBD')).toHaveLength(2)
+    expect(within(readySection).queryByText(/₱0\.00 \+ TBD/i)).toBeNull()
+
+    const confirmAllBtn = within(readySection).getByRole('button', {
+      name: /Confirm All Picked Up \(2\)/i,
+    })
+    await user.click(confirmAllBtn)
+
+    await waitFor(() => {
+      const pickup41 = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/orders/41/pickup'),
+      )
+      const pickup42 = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/orders/42/pickup'),
+      )
+      expect(pickup41?.[1]?.method).toBe('PATCH')
+      expect(pickup42?.[1]?.method).toBe('PATCH')
+      expect(
+        (pickup41?.[1]?.headers as Headers | undefined)?.get('Authorization'),
+      ).toBe('Bearer staff-bearer-token')
+      expect(
+        (pickup42?.[1]?.headers as Headers | undefined)?.get('Authorization'),
+      ).toBe('Bearer staff-bearer-token')
     })
   })
 })

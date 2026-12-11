@@ -136,8 +136,25 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     expect(screen.queryByText(/240 min cap/i)).toBeNull()
 
     // Ready for Pickup displays PHP price and excludes PICKED_UP orders
-    expect(await screen.findByText('₱150.00')).toBeInTheDocument()
+    expect((await screen.findAllByText('₱150.00')).length).toBeGreaterThanOrEqual(
+      1,
+    )
     expect(screen.queryByText('Hidden Picked Up')).toBeNull()
+
+    // Order Desk cards use clean 2-row Base price footers without STARTS AT/ESTIMATE labels
+    expect(screen.getAllByText('Base price')).toHaveLength(6)
+    expect(screen.queryByText('STARTS AT')).toBeNull()
+    expect(screen.queryByText('ESTIMATE')).toBeNull()
+    expect(screen.getByText('Custom Quote')).toBeInTheDocument()
+    expect(
+      screen.getByText('₱3/page B&W · ₱10/page Colored'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('₱10/page Colored · Single or Duplex'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Quoted by lab staff after file review'),
+    ).toBeInTheDocument()
 
     // Configure via preset card
     await user.click(
@@ -492,5 +509,121 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
 
     await user.click(within(expandDialog).getByRole('button', { name: /Done/i }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('groups Ready for Pickup tickets by customer and batch with partial-batch status and combined Total Due', async () => {
+    window.localStorage.setItem(
+      'sjf-lab-submitted-tickets-v1',
+      JSON.stringify([
+        {
+          id: 41,
+          customerName: 'Guest #QA5',
+          estimatedPrepTime: 2,
+          submittedAt: '2026-12-05T10:00:00',
+        },
+      ]),
+    )
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/orders/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [
+            makeOrder({
+              id: 43,
+              customerName: 'Guest #QA5',
+              batchCode: 'BATCH-111',
+              orderItems: ['bracket.stl (3D Print)'],
+              category: 'THREE_D_PRINT',
+              status: 'PENDING',
+              estimatedPrepTime: 25,
+            }),
+          ],
+        } as Response
+      }
+      if (url.includes('status=COMPLETED')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [
+            makeOrder({
+              id: 41,
+              customerName: 'Guest #QA5',
+              batchCode: 'BATCH-111',
+              orderItems: ['notes.pdf (Document Print)'],
+              category: 'DOCUMENT_PRINT',
+              price: 110,
+              status: 'COMPLETED',
+              completedAt: '2026-12-05T10:05:00',
+            }),
+            makeOrder({
+              id: 42,
+              customerName: 'Guest #QA5',
+              batchCode: 'BATCH-111',
+              orderItems: ['portrait.png (Photo Batch)'],
+              category: 'PHOTO_BATCH',
+              price: 120,
+              status: 'COMPLETED',
+              completedAt: '2026-12-05T10:08:00',
+            }),
+            makeOrder({
+              id: 44,
+              customerName: 'Mia',
+              batchCode: 'BATCH-115',
+              orderItems: ['drone_frame.step (CNC Milling)'],
+              category: 'CNC_MILLING',
+              specsSummary: 'Custom Request · 200x150mm matte black acrylic',
+              price: 0,
+              status: 'COMPLETED',
+              completedAt: '2026-12-05T10:01:00',
+            }),
+          ],
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    const liveSection = screen
+      .getByRole('heading', { name: /Live Order Queue/i })
+      .closest('section')!
+    const readyCol = within(liveSection)
+      .getByRole('heading', { name: /Ready for Pickup/i })
+      .closest('.rounded-lg') as HTMLElement
+
+    expect(
+      await within(readyCol).findByText('Guest #QA5'),
+    ).toBeInTheDocument()
+    expect(within(readyCol).getByText('Your Order')).toBeInTheDocument()
+    expect(within(readyCol).getByText('BATCH-111')).toBeInTheDocument()
+    expect(
+      within(readyCol).getByText('2 of 3 items ready · 1 still running'),
+    ).toBeInTheDocument()
+    expect(within(readyCol).getByText('₱230.00')).toBeInTheDocument()
+    expect(within(readyCol).getByText('#41')).toBeInTheDocument()
+    expect(within(readyCol).getByText('#42')).toBeInTheDocument()
+    expect(within(readyCol).getByText('notes.pdf')).toBeInTheDocument()
+    expect(within(readyCol).getByText('portrait.png')).toBeInTheDocument()
+    expect(
+      within(readyCol).queryByText('notes.pdf (Document Print)'),
+    ).toBeNull()
+    expect(within(readyCol).getByText('₱110.00')).toBeInTheDocument()
+    expect(within(readyCol).getByText('₱120.00')).toBeInTheDocument()
+
+    // Fully unquoted group displays clean TBD (never ₱0.00 + TBD or ₱ TBD)
+    expect(within(readyCol).getByText('Mia')).toBeInTheDocument()
+    expect(within(readyCol).getAllByText('TBD')).toHaveLength(2)
+    expect(within(readyCol).queryByText(/₱0\.00 \+ TBD/i)).toBeNull()
+    expect(within(readyCol).queryByText(/₱ TBD/i)).toBeNull()
   })
 })
