@@ -262,11 +262,15 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     expect(createObjectURLMock).toHaveBeenCalledTimes(1)
     expect(revokeObjectURLMock).toHaveBeenCalledTimes(1)
 
-    // Ready for Pickup card shows ₱150.00 + TAT 05:00 + Confirm Picked Up
+    // Ready for Pickup card shows ₱150.00 + Total Time (TAT) 05:00 + Confirm Picked Up
     const readySection = screen
       .getByRole('heading', { name: /Ready for Pickup/i })
       .closest('section')!
     expect(within(readySection).getByText('Due: ₱150.00')).toBeInTheDocument()
+    expect(within(readySection).getByText('Submitted (AT)')).toBeInTheDocument()
+    expect(within(readySection).getByText('Est. Time (BT)')).toBeInTheDocument()
+    expect(within(readySection).getByText('Wait (WT)')).toBeInTheDocument()
+    expect(within(readySection).getByText('Total Time (TAT)')).toBeInTheDocument()
     expect(within(readySection).getByText('05:00')).toBeInTheDocument()
     await user.click(
       screen.getByRole('button', { name: /Confirm Picked Up for ticket #9/i }),
@@ -296,6 +300,11 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       }),
     ).toBeInTheDocument()
     expect(
+      within(walkInDialog).getByPlaceholderText(
+        'Leave blank for auto Walk-In #XXX code',
+      ),
+    ).toBeInTheDocument()
+    expect(
       within(walkInDialog).getByRole('button', {
         name: /Standard Rate Calculator/i,
       }),
@@ -318,6 +327,21 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     expect(
       within(walkInDialog).getByText('CNC Milling · Custom Quote'),
     ).toBeInTheDocument()
+    expect(
+      within(walkInDialog).getByLabelText(/Est\. Machine Time \(min\)/i),
+    ).toBeInTheDocument()
+
+    // Submit is disabled until specs and quoted price (> ₱0) are filled
+    const submitWalkInBtn = within(walkInDialog).getByRole('button', {
+      name: /Queue Walk-In Job/i,
+    })
+    expect(submitWalkInBtn).toBeDisabled()
+
+    const priceInput = within(walkInDialog).getByLabelText(/Quoted Price/i)
+    expect(priceInput).toHaveAttribute('type', 'text')
+    expect(priceInput).toHaveAttribute('inputmode', 'decimal')
+    expect(priceInput).toHaveAttribute('placeholder', '0.00')
+    expect(priceInput).toHaveValue('')
 
     await user.type(
       within(walkInDialog).getByLabelText(
@@ -326,11 +350,13 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       '200x150mm matte black acrylic, chamfered edges',
     )
     await user.click(within(walkInDialog).getByRole('button', { name: '60m' }))
-    await user.clear(within(walkInDialog).getByLabelText(/Quoted Price/i))
-    await user.type(within(walkInDialog).getByLabelText(/Quoted Price/i), '450')
-    await user.click(
-      within(walkInDialog).getByRole('button', { name: /Queue Walk-In Job/i }),
-    )
+    await user.click(within(walkInDialog).getByRole('button', { name: '₱250' }))
+    expect(priceInput).toHaveValue('250')
+    expect(submitWalkInBtn).toBeEnabled()
+
+    await user.clear(priceInput)
+    await user.type(priceInput, '450')
+    await user.click(submitWalkInBtn)
 
     await waitFor(() => {
       const checkoutCall = fetchMock.mock.calls.find(([url]) =>
@@ -339,7 +365,7 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       expect(checkoutCall).toBeDefined()
       const body = checkoutCall?.[1]?.body as FormData
       const payload = String(body.get('payload'))
-      expect(payload).toContain('Walk-In Guest')
+      expect(payload).toMatch(/"customerName":"Walk-In #[A-HJ-NP-Z2-9]{3}"/)
       expect(payload).toContain('"category":"CNC_MILLING"')
       expect(payload).toContain('"estimatedPrepTime":60')
       expect(payload).toContain('"price":450')
@@ -348,12 +374,23 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
       )
     })
 
-    // Pickup Archive Modal displays PICKED_UP & CANCELLED and filters cleanly
+    // Pickup Archive Modal displays PICKED_UP & CANCELLED, bounded scroll wrapper + sticky header, and filters cleanly
     const archiveBtn = await screen.findByRole('button', {
       name: /Pickup Archive \(2\)/i,
     })
     await user.click(archiveBtn)
     const archiveDialog = screen.getByRole('dialog')
+    const archiveTable = within(archiveDialog).getByRole('table')
+    expect(archiveTable.parentElement).toHaveClass(
+      'max-h-[340px]',
+      'overflow-auto',
+    )
+    expect(archiveTable.querySelector('thead')).toHaveClass(
+      'sticky',
+      'top-0',
+      'z-10',
+      'bg-slate-50',
+    )
     expect(within(archiveDialog).getByText('Elena')).toBeInTheDocument()
     expect(within(archiveDialog).getByText('Noah')).toBeInTheDocument()
 
@@ -362,5 +399,130 @@ describe('OperatorDashboard (3-column PrintForge Staff Console)', () => {
     )
     expect(within(archiveDialog).getByText('Elena')).toBeInTheDocument()
     expect(within(archiveDialog).queryByText('Noah')).toBeNull()
+  })
+
+  it('bounds lane scroll, opens Expand modal when > 2 tickets, and lets staff cancel IN_PROGRESS jobs', async () => {
+    const user = userEvent.setup()
+
+    const pendingTickets = [
+      makeOrder({ id: 21, customerName: 'Queue One', estimatedPrepTime: 1, status: 'PENDING' }),
+      makeOrder({ id: 22, customerName: 'Queue Two', estimatedPrepTime: 5, status: 'PENDING' }),
+      makeOrder({ id: 23, customerName: 'Queue Three', estimatedPrepTime: 12, status: 'PENDING' }),
+    ]
+    const activeTicket = makeOrder({
+      id: 30,
+      customerName: 'Running Printer Job',
+      estimatedPrepTime: 25,
+      status: 'IN_PROGRESS',
+      startedAt: '2026-12-05T10:02:00',
+    })
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (url.endsWith('/orders/queue')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => pendingTickets,
+          } as Response
+        }
+        if (url.includes('status=IN_PROGRESS')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => [activeTicket],
+          } as Response
+        }
+        if (url.endsWith('/orders/30/cancel') && init?.method === 'PATCH') {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              ...activeTicket,
+              status: 'CANCELLED',
+              cancelledBy: 'TECH-01',
+            }),
+          } as Response
+        }
+        if (url.endsWith('/orders/metrics')) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({
+              pendingCount: 3,
+              inProgressCount: 1,
+              completedCount: 0,
+              averageWaitMinutes: 1,
+              averageTurnaroundMinutes: 5,
+            }),
+          } as Response
+        }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [],
+        } as Response
+      })
+
+    renderDashboard()
+
+    const queuedSection = screen
+      .getByRole('heading', { name: /Queued Jobs/i })
+      .closest('section')!
+    const queuedLists = await within(queuedSection).findAllByRole('list')
+    const queuedList = queuedLists.find((el) => el.tagName === 'OL')
+    expect(queuedList).toHaveClass(
+      'max-h-[460px]',
+      'overflow-y-auto',
+      'space-y-3',
+    )
+
+    // Expand button appears for Queued Jobs (3 tickets), absent for In Progress (1 ticket)
+    const expandQueuedBtn = await within(queuedSection).findByRole('button', {
+      name: /Expand Queued Jobs/i,
+    })
+    expect(
+      screen.queryByRole('button', { name: /Expand In Progress/i }),
+    ).toBeNull()
+
+    await user.click(expandQueuedBtn)
+    const expandDialog = screen.getByRole('dialog')
+    expect(
+      within(expandDialog).getByRole('heading', { name: /Queued Jobs \(3\)/i }),
+    ).toBeInTheDocument()
+    expect(within(expandDialog).getByText('Queue Three')).toBeInTheDocument()
+    expect(
+      within(expandDialog).getByRole('button', { name: /Start Next Job #21/i }),
+    ).toBeInTheDocument()
+    await user.click(within(expandDialog).getByRole('button', { name: /Done/i }))
+
+    // Cancel an IN_PROGRESS job with lightweight confirmation
+    const inProgressSection = screen
+      .getByRole('heading', { name: /In Progress/i })
+      .closest('section')!
+    const cancelBtn = await within(inProgressSection).findByRole('button', {
+      name: /Cancel order #30/i,
+    })
+    await user.click(cancelBtn)
+    await user.click(
+      within(inProgressSection).getByRole('button', { name: /Yes, cancel/i }),
+    )
+
+    await waitFor(() => {
+      const cancelCall = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/orders/30/cancel'),
+      )
+      expect(cancelCall).toBeDefined()
+      expect(cancelCall?.[1]?.method).toBe('PATCH')
+      const headers = cancelCall?.[1]?.headers as Headers
+      expect(headers.get('Authorization')).toBe('Bearer staff-bearer-token')
+    })
   })
 })

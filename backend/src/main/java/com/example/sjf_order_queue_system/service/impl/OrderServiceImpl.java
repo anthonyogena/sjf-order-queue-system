@@ -5,6 +5,7 @@ import com.example.sjf_order_queue_system.dto.CheckoutRequest;
 import com.example.sjf_order_queue_system.dto.CheckoutResponse;
 import com.example.sjf_order_queue_system.dto.CheckoutTicketResponse;
 import com.example.sjf_order_queue_system.dto.OrderFileDownload;
+import com.example.sjf_order_queue_system.dto.OrderQuoteRequest;
 import com.example.sjf_order_queue_system.dto.OrderRequest;
 import com.example.sjf_order_queue_system.dto.OrderResponse;
 import com.example.sjf_order_queue_system.dto.QueueMetricsResponse;
@@ -215,7 +216,9 @@ public class OrderServiceImpl implements OrderService {
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new IllegalStateException("Cancelled orders cannot be completed.");
         }
-        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.PICKED_UP) {
+        if (order.getStatus() == OrderStatus.COMPLETED
+                || order.getStatus() == OrderStatus.PICKED_UP
+                || order.getStatus() == OrderStatus.FAILED_PICKUP) {
             throw new IllegalStateException("Order is already completed.");
         }
         LocalDateTime now = LocalDateTime.now(clock);
@@ -243,8 +246,8 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public OrderResponse cancelOrder(Long id, String staffId) {
         Order order = findOrderOrThrow(id);
-        if (order.getStatus() != OrderStatus.PENDING) {
-            throw new IllegalStateException("Only PENDING orders can be cancelled.");
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.IN_PROGRESS) {
+            throw new IllegalStateException("Only PENDING or IN_PROGRESS orders can be cancelled.");
         }
         LocalDateTime now = LocalDateTime.now(clock);
         order.setStatus(OrderStatus.CANCELLED);
@@ -277,11 +280,45 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
+    public OrderResponse markFailedPickup(Long id, String staffId) {
+        Order order = findOrderOrThrow(id);
+        if (order.getStatus() != OrderStatus.COMPLETED) {
+            throw new IllegalStateException("Only COMPLETED orders can be marked as failed pickup.");
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        order.setStatus(OrderStatus.FAILED_PICKUP);
+        order.setFailedPickupAt(clock.instant());
+        if (staffId != null && !staffId.isBlank()) {
+            order.setFailedPickupBy(staffId.trim());
+        }
+        return buildOrderResponse(orderRepository.save(order), now);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse updateQuote(Long id, OrderQuoteRequest request) {
+        if (request == null || request.quotedPricePhp() == null) {
+            throw new IllegalArgumentException("Quoted price is required.");
+        }
+        Order order = findOrderOrThrow(id);
+        if (request.burstTimeMinutes() != null) {
+            if (order.getStatus() != OrderStatus.PENDING) {
+                throw new IllegalStateException("Burst time can only be adjusted while the order is PENDING.");
+            }
+            order.setEstimatedPrepTime(request.burstTimeMinutes());
+        }
+        order.setPrice(request.quotedPricePhp().setScale(2, RoundingMode.HALF_UP));
+        return buildOrderResponse(orderRepository.save(order), LocalDateTime.now(clock));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<OrderResponse> getArchivedOrders() {
         LocalDateTime now = LocalDateTime.now(clock);
         ZoneId zone = clock.getZone();
-        return orderRepository.findByStatusIn(List.of(OrderStatus.PICKED_UP, OrderStatus.CANCELLED)).stream()
+        return orderRepository.findByStatusIn(
+                        List.of(OrderStatus.PICKED_UP, OrderStatus.FAILED_PICKUP, OrderStatus.CANCELLED)).stream()
                 .sorted(Comparator
                         .comparing((Order o) -> resolveActivityTimestamp(o, zone), Comparator.reverseOrder())
                         .thenComparing(Order::getId, Comparator.nullsLast(Comparator.reverseOrder())))
@@ -340,6 +377,9 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private static Instant resolveActivityTimestamp(Order order, ZoneId zone) {
+        if (order.getFailedPickupAt() != null) {
+            return order.getFailedPickupAt();
+        }
         if (order.getPickedUpAt() != null) {
             return order.getPickedUpAt();
         }

@@ -225,7 +225,18 @@ export function StudentStation() {
     })
   }, [])
 
-  const handleClearMyTickets = useCallback(() => {
+  const handlePruneInactiveTickets = useCallback(
+    (activeIds: ReadonlySet<number>) => {
+      setSubmittedTickets((prev) => {
+        const next = prev.filter((t) => activeIds.has(t.id))
+        return next.length === prev.length ? prev : next
+      })
+    },
+    [],
+  )
+
+  const handleNextCustomer = useCallback(() => {
+    setClaimStub(null)
     setSubmittedTickets([])
   }, [])
 
@@ -237,7 +248,7 @@ export function StudentStation() {
   return (
     <main
       id="main-content"
-      className={`mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-4 sm:px-6 ${
+      className={`mx-auto flex w-full max-w-[1440px] flex-col gap-4 overflow-x-clip px-4 py-4 sm:px-6 ${
         cartItems.length > 0 ? 'pb-28 lg:pb-4' : ''
       }`}
     >
@@ -247,8 +258,8 @@ export function StudentStation() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="flex h-full min-w-0 flex-col gap-3.5">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <div className="flex h-full min-h-0 min-w-0 flex-col gap-3.5 lg:col-span-8">
           <ServicePresetGrid
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}
@@ -257,20 +268,22 @@ export function StudentStation() {
           />
         </div>
 
-        <CheckoutCartPanel
-          cartItems={cartItems}
-          requesterName={requesterName}
-          onRequesterNameChange={setRequesterName}
-          onEditItem={handleEditItem}
-          onRemoveItem={handleRemoveItem}
-          onClearCart={handleClearCart}
-          onCheckoutSuccess={handleCheckoutSuccess}
-        />
+        <div className="flex h-full min-h-0 min-w-0 flex-col lg:col-span-4">
+          <CheckoutCartPanel
+            cartItems={cartItems}
+            requesterName={requesterName}
+            onRequesterNameChange={setRequesterName}
+            onEditItem={handleEditItem}
+            onRemoveItem={handleRemoveItem}
+            onClearCart={handleClearCart}
+            onCheckoutSuccess={handleCheckoutSuccess}
+          />
+        </div>
       </div>
 
       <ReadOnlyLiveQueueTracker
         myTickets={submittedTickets}
-        onClearMyTickets={handleClearMyTickets}
+        onPruneInactiveTickets={handlePruneInactiveTickets}
       />
 
       {cartItems.length > 0 ? (
@@ -281,7 +294,7 @@ export function StudentStation() {
                 {cartItems.length} {cartItems.length === 1 ? 'job' : 'jobs'} in
                 cart
               </p>
-              <p className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">
+              <p className="truncate font-mono text-xs tabular-nums text-[var(--ink-muted)]">
                 {hasPendingQuote
                   ? quotedItems.length > 0
                     ? `${totalDurationMinutes} min + TBD · ${formatPhp(totalPricePhp)} + TBD`
@@ -314,6 +327,7 @@ export function StudentStation() {
         <ClaimStubModal
           receipt={claimStub}
           onClose={() => setClaimStub(null)}
+          onNextCustomer={handleNextCustomer}
         />
       ) : null}
     </main>

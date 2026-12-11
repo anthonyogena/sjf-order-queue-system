@@ -29,15 +29,23 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     const user = userEvent.setup()
 
     let queuedOrders: ReturnType<typeof makeOrder>[] = []
+    let capturedGuestCode = ''
 
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (input) => {
+      .mockImplementation(async (input, init) => {
         const url = String(input)
         if (url.endsWith('/orders/checkout')) {
+          const body = init?.body as FormData
+          const payload = JSON.parse(String(body.get('payload'))) as {
+            customerName: string
+          }
+          capturedGuestCode = payload.customerName
+          expect(capturedGuestCode).toMatch(/^Guest #[A-HJ-NP-Z2-9]{3}$/)
+
           const ticket12 = makeOrder({
             id: 12,
-            customerName: 'Station Guest',
+            customerName: capturedGuestCode,
             orderItems: ['notes.pdf (Document Print)'],
             estimatedPrepTime: 1,
             category: 'DOCUMENT_PRINT',
@@ -50,7 +58,7 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
           })
           const ticket13 = makeOrder({
             id: 13,
-            customerName: 'Station Guest',
+            customerName: capturedGuestCode,
             orderItems: ['bracket.stl (3D Print)'],
             estimatedPrepTime: 34,
             category: 'THREE_D_PRINT',
@@ -65,7 +73,7 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
             statusText: 'Created',
             json: async () => ({
               batchCode: 'BATCH-105',
-              customerName: 'Station Guest',
+              customerName: capturedGuestCode,
               totalPrice: 440,
               totalEstimatedMinutes: 35,
               tickets: [
@@ -210,6 +218,12 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByText('1 min + TBD').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('₱30.00 + TBD').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('2 separate job tickets')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Quick prints finish early without waiting on longer 3D or CNC jobs\./i,
+      ),
+    ).toBeInTheDocument()
 
     // Submit checkout
     await user.click(
@@ -236,11 +250,247 @@ describe('StudentStation (Print & Fabrication Order Desk)', () => {
     ).toBeGreaterThanOrEqual(1)
     expect(within(stubDialog).getByText('₱440.00')).toBeInTheDocument()
 
-    await user.click(within(stubDialog).getByRole('button', { name: /Done/i }))
+    expect(
+      within(stubDialog).getByRole('button', { name: /Done \/ Next Customer/i }),
+    ).toBeInTheDocument()
+    await user.click(
+      within(stubDialog).getByRole('button', { name: /Keep Tracking/i }),
+    )
 
-    // Submitted tickets are highlighted with the subtle "Your Order" badge on the live board
+    // Submitted tickets are highlighted with the subtle "Your Order" badge on the live board, and no redundant Your Orders bar appears
     expect(
       (await screen.findAllByText('Your Order')).length,
     ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText(/Your Orders:/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Clear ticket list/i })).toBeNull()
+    expect(capturedGuestCode).toMatch(/^Guest #[A-HJ-NP-Z2-9]{3}$/)
+  })
+
+  it('automatically prunes PICKED_UP and CANCELLED tickets from tracked localStorage', async () => {
+    window.localStorage.setItem(
+      'sjf-lab-submitted-tickets-v1',
+      JSON.stringify([
+        {
+          id: 9,
+          customerName: 'Guest #7K2',
+          estimatedPrepTime: 2,
+          submittedAt: '2026-12-05T10:00:00',
+        },
+        {
+          id: 8,
+          customerName: 'Guest #7K2',
+          estimatedPrepTime: 1,
+          submittedAt: '2026-12-05T09:00:00',
+        },
+      ]),
+    )
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('status=COMPLETED')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [
+            makeOrder({
+              id: 9,
+              status: 'COMPLETED',
+              customerName: 'Guest #7K2',
+              orderItems: ['thesis.pdf (Document Print)'],
+              completedAt: '2026-12-05T10:15:00',
+            }),
+            makeOrder({
+              id: 8,
+              status: 'PICKED_UP',
+              customerName: 'Guest #7K2',
+              orderItems: ['old.pdf (Document Print)'],
+              completedAt: '2026-12-05T09:05:00',
+            }),
+          ],
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    expect(await screen.findByText('Your Order')).toBeInTheDocument()
+    expect(screen.queryByText(/Your Orders:/i)).toBeNull()
+
+    await waitFor(() => {
+      const stored = JSON.parse(
+        window.localStorage.getItem('sjf-lab-submitted-tickets-v1') ?? '[]',
+      ) as Array<{ id: number }>
+      expect(stored.map((t) => t.id)).toEqual([9])
+    })
+  })
+
+  it('resets Your Order highlight IDs on Done / Next Customer while keeping orders in the live queue', async () => {
+    const user = userEvent.setup()
+
+    const submittedOrder = makeOrder({
+      id: 25,
+      customerName: 'Guest #9P4',
+      orderItems: ['flyer.pdf (Document Print)'],
+      estimatedPrepTime: 1,
+      category: 'DOCUMENT_PRINT',
+      specsSummary: '4 pages × 1 copy · B&W · A4 · Single-sided',
+      price: 12,
+      batchCode: 'BATCH-125',
+    })
+    let queuedOrders: ReturnType<typeof makeOrder>[] = []
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/orders/checkout')) {
+        queuedOrders = [submittedOrder]
+        return {
+          ok: true,
+          status: 201,
+          statusText: 'Created',
+          json: async () => ({
+            batchCode: 'BATCH-125',
+            customerName: 'Guest #9P4',
+            totalPrice: 12,
+            totalEstimatedMinutes: 1,
+            tickets: [{ queuePosition: 1, order: submittedOrder }],
+          }),
+        } as Response
+      }
+      if (url.endsWith('/orders/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => queuedOrders,
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /Configure & Add Standard Lab Sheet/i,
+      }),
+    )
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /Add to Checkout/i,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: /Checkout & Submit Job/i }),
+    )
+
+    const stubDialog = await screen.findByRole('dialog')
+    await user.click(
+      within(stubDialog).getByRole('button', { name: /Done \/ Next Customer/i }),
+    )
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('Guest #9P4')).toBeInTheDocument()
+    expect(screen.queryByText('Your Order')).toBeNull()
+    expect(
+      window.localStorage.getItem('sjf-lab-submitted-tickets-v1'),
+    ).toBeNull()
+  })
+
+  it('orders Live Order Queue columns Queued Next -> In Progress -> Ready for Pickup with bounded scroll and Expand modal', async () => {
+    const user = userEvent.setup()
+
+    const queuedTickets = [
+      makeOrder({ id: 31, customerName: 'Guest #1A1', estimatedPrepTime: 1 }),
+      makeOrder({ id: 32, customerName: 'Guest #2B2', estimatedPrepTime: 4 }),
+      makeOrder({ id: 33, customerName: 'Guest #3C3', estimatedPrepTime: 10 }),
+    ]
+    const activeTicket = makeOrder({
+      id: 34,
+      customerName: 'Guest #4D4',
+      status: 'IN_PROGRESS',
+      estimatedPrepTime: 15,
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/orders/queue')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => queuedTickets,
+        } as Response
+      }
+      if (url.includes('status=IN_PROGRESS')) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => [activeTicket],
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => [],
+      } as Response
+    })
+
+    renderStudentStation()
+
+    const liveSection = screen
+      .getByRole('heading', { name: /Live Order Queue/i })
+      .closest('section')!
+
+    const columnHeadings = within(liveSection)
+      .getAllByRole('heading', { level: 3 })
+      .map((el) => el.textContent)
+    expect(columnHeadings).toEqual([
+      'Queued Next',
+      'In Progress on Machines',
+      'Ready for Pickup',
+    ])
+
+    const expandQueuedBtn = await within(liveSection).findByRole('button', {
+      name: /Expand Queued Next/i,
+    })
+    expect(
+      within(liveSection).queryByRole('button', {
+        name: /Expand In Progress on Machines/i,
+      }),
+    ).toBeNull()
+
+    const lists = within(liveSection).getAllByRole('list')
+    expect(lists[0]).toHaveClass(
+      'max-h-[420px]',
+      'overflow-y-auto',
+      'space-y-3',
+      'min-h-0',
+    )
+
+    await user.click(expandQueuedBtn)
+    const expandDialog = screen.getByRole('dialog')
+    expect(
+      within(expandDialog).getByRole('heading', {
+        name: /Queued Next \(3\)/i,
+      }),
+    ).toBeInTheDocument()
+    expect(within(expandDialog).getByText('Guest #3C3')).toBeInTheDocument()
+
+    await user.click(within(expandDialog).getByRole('button', { name: /Done/i }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

@@ -2,9 +2,10 @@ import { Ban, Check, Download, Loader2, Paperclip, Play } from 'lucide-react'
 import { memo } from 'react'
 import { CATEGORY_THEME, extractOrderCategories } from '../data/labPresets'
 import type { Order } from '../types/order'
-import { formatMmSs, formatPhp, formatTimestamp } from '../utils/formatters'
+import { formatDuration, formatTimestamp } from '../utils/formatters'
 import { fromApiCategory } from '../utils/pricing'
 import { CategoryBadge } from './CategoryBadge'
+import { QuotePriceControl } from './QuoteEditor'
 
 export type OrderTicketPendingAction = 'start' | 'complete' | 'cancel'
 
@@ -47,7 +48,7 @@ export const OrderTicket = memo(function OrderTicket({
   const categories = mappedCategory
     ? [mappedCategory]
     : extractOrderCategories(order.orderItems)
-  const burstTime = formatMmSs(order.estimatedPrepTime * 60)
+  const burstTime = formatDuration(order.estimatedPrepTime * 60)
   const singleCategory = categories.length === 1 ? categories[0] : null
   const leftAccent =
     !isNextInQueue && singleCategory
@@ -95,11 +96,7 @@ export const OrderTicket = memo(function OrderTicket({
             <CategoryBadge key={cat} category={cat} />
           ))}
         </div>
-        {typeof order.price === 'number' ? (
-          <span className="font-mono text-xs font-bold tabular-nums text-[var(--brand-amber)]">
-            {formatPhp(order.price)}
-          </span>
-        ) : null}
+        <QuotePriceControl order={order} />
       </div>
 
       <ul
@@ -128,27 +125,27 @@ export const OrderTicket = memo(function OrderTicket({
 
       <dl className="mt-2.5 grid grid-cols-3 gap-x-2 gap-y-1.5 border-t border-[var(--border-hairline)] pt-2 text-xs">
         <div className="min-w-0">
-          <dt className="text-[10px] font-medium uppercase text-[var(--ink-muted)]">
-            AT
+          <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
+            Submitted (AT)
           </dt>
           <dd className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-primary)]">
             {formatTimestamp(order.createdAt)}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] font-medium uppercase text-[var(--ink-muted)]">
-            BT
+          <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
+            Est. Time (BT)
           </dt>
           <dd className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-primary)]">
             {burstTime}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] font-medium uppercase text-[var(--ink-muted)]">
-            WT
+          <dt className="text-[10px] font-medium text-[var(--ink-muted)]">
+            Wait (WT)
           </dt>
           <dd className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-primary)]">
-            {formatMmSs(order.waitingSeconds)}
+            {formatDuration(order.waitingSeconds)}
           </dd>
         </div>
         {order.status === 'IN_PROGRESS' ? (

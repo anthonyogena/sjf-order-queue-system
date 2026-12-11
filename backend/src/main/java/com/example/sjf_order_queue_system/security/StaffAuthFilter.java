@@ -27,7 +27,7 @@ public class StaffAuthFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
     private static final Pattern PROTECTED_PATCH_PATTERN =
-            Pattern.compile("^/api/orders/[^/]+/(start|complete|cancel|pickup)$");
+            Pattern.compile("^/api/orders/[^/]+/(start|complete|cancel|pickup|failed-pickup|quote)$");
     private static final Pattern PROTECTED_FILE_PATTERN =
             Pattern.compile("^/api/orders/[^/]+/file$");
 

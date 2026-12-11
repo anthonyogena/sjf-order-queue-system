@@ -9,12 +9,15 @@ import {
   checkoutOrders,
   completeOrder,
   createOrder,
+  failedPickupOrder,
   getArchivedOrders,
   getOrderQueue,
   getQueueMetrics,
   listOrders,
   pickupOrder,
   startOrder,
+  updateOrderQuote,
+  type UpdateOrderQuotePayload,
 } from '../api/orders'
 import type { ApiError } from '../api/orders'
 import type {
@@ -141,4 +144,24 @@ export function useCancelOrder() {
 
 export function usePickupOrder() {
   return useOrderAction(pickupOrder)
+}
+
+export function useFailedPickupOrder() {
+  return useOrderAction(failedPickupOrder)
+}
+
+export interface UpdateOrderQuoteVariables {
+  id: number
+  payload: UpdateOrderQuotePayload
+}
+
+export function useUpdateOrderQuote() {
+  const queryClient = useQueryClient()
+
+  return useMutation<Order, ApiError | Error, UpdateOrderQuoteVariables>({
+    mutationFn: ({ id, payload }) => updateOrderQuote(id, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orderKeys.all })
+    },
+  })
 }

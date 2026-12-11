@@ -6,23 +6,26 @@ const timestampFormatter = new Intl.DateTimeFormat(undefined, {
 
 export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds)) {
-    return '0m 0s'
-  }
-  const totalSeconds = Math.max(0, Math.round(seconds))
-  const minutes = Math.floor(totalSeconds / 60)
-  const remainingSeconds = totalSeconds % 60
-  return `${minutes}m ${remainingSeconds}s`
-}
-
-export function formatMmSs(seconds: number): string {
-  if (!Number.isFinite(seconds)) {
     return '00:00'
   }
+
   const totalSeconds = Math.max(0, Math.round(seconds))
-  const minutes = Math.floor(totalSeconds / 60)
+  const days = Math.floor(totalSeconds / 86_400)
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600)
+  const minutes = Math.floor((totalSeconds % 3_600) / 60)
   const remainingSeconds = totalSeconds % 60
+
+  if (days > 0) {
+    return `${days}d ${hours}h ${String(minutes).padStart(2, '0')}m`
+  }
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, '0')}m`
+  }
   return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
 }
+
+/** @deprecated Use {@link formatDuration}; kept for existing call sites. */
+export const formatMmSs = formatDuration
 
 export function formatTimestamp(iso: string | null | undefined): string {
   if (!iso) {

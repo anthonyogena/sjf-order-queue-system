@@ -18,6 +18,9 @@ describe('OrderTicket', () => {
       />,
     )
 
+    expect(screen.getByText('Submitted (AT)')).toBeInTheDocument()
+    expect(screen.getByText('Est. Time (BT)')).toBeInTheDocument()
+    expect(screen.getByText('Wait (WT)')).toBeInTheDocument()
     expect(screen.getByText('04:00')).toBeInTheDocument()
     expect(screen.getByText('01:30')).toBeInTheDocument()
     expect(screen.queryByText('999')).toBeNull()

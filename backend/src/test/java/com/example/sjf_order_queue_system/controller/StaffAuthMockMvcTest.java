@@ -194,6 +194,8 @@ class StaffAuthMockMvcTest {
                 false,
                 null,
                 null,
+                null,
+                null,
                 0L,
                 2.0
         );
